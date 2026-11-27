@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: TrustPay API
+  version: 0.1.0
+servers:
+  - url: http://127.0.0.1:3001
+paths:
+  /api/v1/health:
+    get:
+      responses:
+        "200":
+          description: Backend disponible
+  /api/v1/contracts:
+    get:
+      responses:
+        "200": { description: Contrats accessibles }
+        "401": { description: Utilisateur absent }
+    post:
+      responses:
+        "201": { description: Contrat créé }
+        "400": { description: Validation échouée }
+  /api/v1/contracts/{contractId}:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/ContractId"
+      responses:
+        "200": { description: Contrat }
+        "403": { description: Accès refusé }
+        "404": { description: Contrat absent }
+  /api/v1/contracts/{contractId}/accept:
+    post:
+      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+      responses:
+        "200": { description: Acceptation enregistrée }
+  /api/v1/contracts/{contractId}/funding-intent:
+    post:
+      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+      responses:
+        "200": { description: Paramètres de dépôt }
+  /api/v1/contracts/{contractId}/transactions/confirm:
+    post:
+      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmTransaction"
+      responses:
+        "200": { description: Transaction confirmée }
+        "202": { description: Transaction en attente }
+        "422": { description: Transaction échouée }
+  /api/v1/contracts/{contractId}/delivery:
+    post:
+      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+      responses:
+        "201": { description: Preuve enregistrée }
+  /api/v1/contracts/{contractId}/confirm-completion:
+    post:
+      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+      responses:
+        "200": { description: Confirmation acheteur enregistrée }
+  /api/v1/contracts/{contractId}/disputes:
+    get:
+      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+      responses:
+        "200": { description: Dossier de litige }
+    post:
+      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+      responses:
+        "201": { description: Litige ouvert }
+  /api/v1/disputes/{disputeId}/evidence:
+    post:
+      parameters: [{ $ref: "#/components/parameters/DisputeId" }]
+      responses:
+        "201": { description: Preuve enregistrée }
+  /api/v1/disputes/{disputeId}/decision:
+    post:
+      parameters: [{ $ref: "#/components/parameters/DisputeId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decision"
+      responses:
+        "200": { description: Décision enregistrée }
+        "403": { description: Arbitre non autorisé }
+components:
+  parameters:
+    ContractId:
+      name: contractId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DisputeId:
+      name: disputeId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    ConfirmTransaction:
+      type: object
+      required: [signature, operation]
+      properties:
+        signature: { type: string, minLength: 64, maxLength: 128 }
+        operation:
+          type: string
+          enum: [deposit, release, refund]
+        escrowPda: { type: string }
+    Decision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [release, refund, partial]
+        sellerMinor: { type: string, pattern: "^[0-9]+$" }
+        buyerMinor: { type: string, pattern: "^[0-9]+$" }
