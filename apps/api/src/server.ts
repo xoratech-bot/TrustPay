@@ -5,13 +5,22 @@ import { WalletAuthService } from "./auth.js";
 import { createApp } from "./app.js";
 import { createDatabase } from "./database.js";
 import { PostgresRepository } from "./repository.js";
-import { DevnetSignatureVerifier } from "./solana.js";
+import {
+  DevnetSignatureVerifier,
+  OFFICIAL_DEVNET_ESCROW_PROGRAM_ID
+} from "./solana.js";
 
 async function start() {
   const port = Number(process.env.PORT ?? 3001);
   const host = process.env.HOST ?? "127.0.0.1";
   const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.devnet.solana.com";
-  const escrowProgramId = process.env.SOLANA_ESCROW_PROGRAM_ID;
+  const configuredEscrowProgramId =
+    process.env.SOLANA_ESCROW_PROGRAM_ID?.trim()
+    || OFFICIAL_DEVNET_ESCROW_PROGRAM_ID;
+  if (configuredEscrowProgramId !== OFFICIAL_DEVNET_ESCROW_PROGRAM_ID) {
+    throw new Error("SOLANA_ESCROW_PROGRAM_ID must match the official deployed TrustPay program.");
+  }
+  const escrowProgramId = OFFICIAL_DEVNET_ESCROW_PROGRAM_ID;
   const arbiterWallet = process.env.SOLANA_ARBITER_WALLET;
   if (escrowProgramId) new PublicKey(escrowProgramId);
   if (arbiterWallet) new PublicKey(arbiterWallet);

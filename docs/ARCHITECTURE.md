@@ -11,14 +11,14 @@
 ## Flux financier
 
 1. Création en `DRAFT`.
-2. Acceptation exacte de la version 1; passage à `PENDING_ACCEPTANCE`, puis `ACCEPTED`.
-3. La transaction de dépôt est construite côté frontend et signée par l'acheteur.
-4. Le backend vérifie la signature auprès de Devnet.
+2. Acceptations cryptographiques de la version exacte et du même `termsHash`; passage à `ACCEPTED`.
+3. Les transactions `initialize` puis `deposit` sont construites et signées côté wallet acheteur.
+4. Le backend vérifie auprès de Devnet la signature, les comptes, le PDA, l'instruction, les montants et l'état final.
 5. Après confirmation, l'état passe à `FUNDED`.
-6. Livraison déclarée : `DELIVERED`.
-7. Confirmation acheteur + signature de libération : `RELEASED`.
-8. Litige : `DISPUTED`; aucune libération normale n'est autorisée.
-9. Décision arbitre enregistrée; une signature de remboursement ou libération peut clôturer l'état.
+6. Livraison confirmée : `DELIVERED`; réception acheteur : `CONFIRMED`.
+7. Une libération normale transfère la totalité au vendeur.
+8. Un litige passe à `DISPUTED`; l'arbitre utilise `decide` pour enregistrer `release`, `refund` ou `partial` sans transfert.
+9. Chaque bénéficiaire utilise `claim` pour réclamer uniquement son allocation une fois.
 
 ## Responsabilité des fonds
 
