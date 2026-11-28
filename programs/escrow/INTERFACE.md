@@ -1,23 +1,25 @@
-# Contrat d'interface du programme escrow
+# Escrow Program Interface
 
-Programme : `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`
+Program ID: `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`
 
-Ce document décrit le programme dans `programs/escrow/src/lib.rs`. Il ne modifie
-pas le contrat partagé. Le vérificateur de `apps/api/src/solana.ts` est aligné
-sur le compte de 261 octets, ses statuts et ses instructions; il doit néanmoins
-être revalidé contre l'IDL et un programme SBF construit depuis ces sources.
+This reference describes `programs/escrow/src/lib.rs`. The API verifier is
+implemented against this account layout and instruction interface. The
+deployed Devnet ELF was downloaded and matched to the local build by length
+and SHA-256; a complete financial workflow has not yet been verified on
+Devnet.
 
-## Seeds
+## PDA seeds
 
 ```text
 ["escrow", contract_id_32]
-contract_id_32 = SHA-256( UTF-8( contract_id_api ) )
+contract_id_32 = SHA-256(UTF-8(canonical_api_contract_id))
 ```
 
-Pas de préfixe, pas de mint, pas de bump dans les seeds. Le coffre est l'ATA
-du PDA pour le mint et le token program enregistrés.
+There is no prefix in the hash input. The mint, wallets, and bump are not PDA
+seeds. The vault is the associated token account of the escrow PDA for the
+recorded mint and token program.
 
-Vecteur :
+Example:
 
 ```text
 contract_id_api = 11111111-1111-4111-8111-111111111111
@@ -26,92 +28,106 @@ pda             = aMzeFug91Bmydwzhh6h7QcL2bhTVzmmj9Ki2s5N7XN7
 bump            = 255
 ```
 
-## Compte Escrow
+## `Escrow` account layout
 
-Discriminateur : SHA-256(`account:Escrow`)[:8] = `1fd57bbbba16da9b`.
-Taille : 261 octets (8 + 253).
+Discriminator: first 8 bytes of SHA-256(`account:Escrow`).
+Account size: 261 bytes (8-byte discriminator plus 253-byte account data).
 
-| Offset | Taille | Champ |
+| Offset | Size | Field |
 |---:|---:|---|
-| 0 | 8 | discriminateur |
-| 8 | 32 | contract_id |
-| 40 | 32 | mint |
-| 72 | 32 | depositor (acheteur) |
-| 104 | 32 | beneficiary (vendeur) |
-| 136 | 32 | arbitrator |
-| 168 | 32 | token_program |
-| 200 | 8 | amount_minor, u64 LE |
-| 208 | 8 | due_at, i64 LE |
-| 216 | 8 | review_period_secs, i64 LE |
-| 224 | 8 | dispute_timeout_secs, i64 LE |
-| 232 | 8 | disputed_at, i64 LE, 0 tant qu'aucun litige |
-| 240 | 8 | buyer_allocation, u64 LE |
-| 248 | 8 | seller_allocation, u64 LE |
-| 256 | 1 | status |
-| 257 | 1 | settlement |
-| 258 | 1 | buyer_claimed, 0 ou 1 |
-| 259 | 1 | seller_claimed, 0 ou 1 |
-| 260 | 1 | bump |
+| 0 | 8 | Anchor discriminator |
+| 8 | 32 | `contract_id` |
+| 40 | 32 | `mint` |
+| 72 | 32 | `depositor` (buyer) |
+| 104 | 32 | `beneficiary` (seller) |
+| 136 | 32 | `arbitrator` |
+| 168 | 32 | `token_program` |
+| 200 | 8 | `amount_minor`, little-endian `u64` |
+| 208 | 8 | `due_at`, little-endian `i64` |
+| 216 | 8 | `review_period_secs`, little-endian `i64` |
+| 224 | 8 | `dispute_timeout_secs`, little-endian `i64` |
+| 232 | 8 | `disputed_at`, little-endian `i64`; zero before a dispute |
+| 240 | 8 | `buyer_allocation`, little-endian `u64` |
+| 248 | 8 | `seller_allocation`, little-endian `u64` |
+| 256 | 1 | `status` |
+| 257 | 1 | `settlement` |
+| 258 | 1 | `buyer_claimed` |
+| 259 | 1 | `seller_claimed` |
+| 260 | 1 | PDA bump |
 
-Statuts : 0 Accepted, 1 Funded, 2 Delivered, 3 Confirmed, 4 Disputed,
-5 AwaitingClaims, 6 PartiallySettled, 7 Settled, 8 Cancelled.
+Status values: 0 `Accepted`, 1 `Funded`, 2 `Delivered`, 3 `Confirmed`,
+4 `Disputed`, 5 `AwaitingClaims`, 6 `PartiallySettled`, 7 `Settled`,
+8 `Cancelled`.
 
-Règlements : 0 None, 1 BuyerConfirmed, 2 MutualCancel, 3 ArbitratorRelease,
-4 ArbitratorRefund, 5 ArbitratorPartial, 6 ExpiredUnconfirmed,
-7 ExpiredArbitrator.
+Settlement values: 0 `None`, 1 `BuyerConfirmed`, 2 `MutualCancel`,
+3 `ArbitratorRelease`, 4 `ArbitratorRefund`, 5 `ArbitratorPartial`,
+6 `ExpiredUnconfirmed`, 7 `ExpiredArbitrator`.
 
-Les délais configurables sont entre 60 secondes et 90 jours. `due_at` doit
-être dans le futur à l'initialisation.
+Configured periods must be between 60 seconds and 90 days. `due_at` must be
+in the future when the escrow is initialized.
 
 ## Instructions
 
-Discriminateur = SHA-256(`global:<nom>`)[:8]. Les comptes suivent l'ordre
-des structures Anchor. `s` = signataire, `w` = modifiable.
+Instruction discriminators are the first 8 bytes of
+SHA-256(`global:<instruction_name>`). Accounts are listed in Anchor order.
+`s` means signer; `w` means writable.
 
-| Instruction | Discriminateur | Comptes |
+| Instruction | Discriminator | Ordered accounts |
 |---|---|---|
-| initialize | `afaf6d1f0d989bed` | escrow w, mint, vault w, depositor sw, beneficiary, arbitrator, token_program, associated_token_program, system_program |
-| deposit | `f223c68952e1f2b6` | escrow w, mint, depositor_token w, vault w, depositor s, token_program |
-| deliver | `fa83de39d3e5d193` | escrow w, authority s (vendeur) |
-| confirm_receipt | `cb245073f90c8daa` | escrow w, authority s (acheteur) |
-| open_dispute | `8919637717dfa12a` | escrow w, authority s (acheteur ou vendeur) |
-| decide | `7b7db87df92b710f` | escrow w, vault w, mint, arbitrator s, token_program |
-| expire | `f353cd3a39c9f792` | escrow w, vault w, mint, authority s (acheteur ou vendeur), token_program |
-| release | `fdf90fce1c7fc1f1` | escrow w, mint, vault w, seller_ata w, authority s (acheteur ou vendeur), token_program |
-| claim | `3ec6d6c1d59f6cd2` | escrow w, mint, vault w, destination w, claimant s, token_program |
-| cancel | `e8dbdf29dbecdcbe` | escrow w, mint, vault w, buyer_ata w, depositor s, beneficiary s, token_program |
-| close_escrow | `8bab5e92bf5b9032` | escrow w, mint, vault w, depositor s, token_program |
+| `initialize` | `afaf6d1f0d989bed` | escrow w, mint, vault w, depositor sw, beneficiary, arbitrator, token program, associated-token program, system program |
+| `deposit` | `f223c68952e1f2b6` | escrow w, mint, depositor token account w, vault w, depositor s, token program |
+| `deliver` | `fa83de39d3e5d193` | escrow w, authority s (seller) |
+| `confirm_receipt` | `cb245073f90c8daa` | escrow w, authority s (buyer) |
+| `open_dispute` | `8919637717dfa12a` | escrow w, authority s (buyer or seller) |
+| `decide` | `7b7db87df92b710f` | escrow w, vault w, mint, arbitrator s, token program |
+| `expire` | `f353cd3a39c9f792` | escrow w, vault w, mint, authority s (buyer or seller), token program |
+| `release` | `fdf90fce1c7fc1f1` | escrow w, mint, vault w, seller ATA w, authority s (buyer or seller), token program |
+| `claim` | `3ec6d6c1d59f6cd2` | escrow w, mint, vault w, destination w, claimant s, token program |
+| `cancel` | `e8dbdf29dbecdcbe` | escrow w, mint, vault w, buyer ATA w, depositor s, beneficiary s, token program |
+| `close_escrow` | `8bab5e92bf5b9032` | escrow w, mint, vault w, depositor s, token program |
 
-`initialize` : `contract_id[32]`, `amount_minor u64`, `due_at i64`,
+`initialize` arguments: `contract_id[32]`, `amount_minor u64`, `due_at i64`,
 `review_period_secs i64`, `dispute_timeout_secs i64`.
 
-`decide` : `decision u8` (0 Release, 1 Refund, 2 Partial), puis
-`buyer_amount u64`, `seller_amount u64`. Release exige 0 / montant.
-Refund exige montant / 0. Partial exige deux montants non nuls dont la
-somme est exactement `amount_minor`. Aucun transfert.
+`decide` arguments: `decision u8` (`0` Release, `1` Refund, `2` Partial),
+`buyer_amount u64`, and `seller_amount u64`.
 
-`expire` n'a pas d'argument. Elle n'est acceptée que pour Funded ou
-Delivered après `due_at + review_period_secs`, ou pour Disputed après
-`disputed_at + dispute_timeout_secs`. Elle écrit une allocation acheteur
-de 100 % et ne transfère rien. Confirmed ne peut pas expirer.
+- Release requires buyer `0`, seller `amount_minor`.
+- Refund requires buyer `amount_minor`, seller `0`.
+- Partial requires both amounts greater than zero and their exact sum equal to
+  `amount_minor`.
+- `decide` records the allocation and performs no token transfer.
 
-## Réclamations
+`expire` takes no arguments. For `Funded` or `Delivered`, it requires
+`due_at + review_period_secs` to have passed. For `Disputed`, it requires
+`disputed_at + dispute_timeout_secs` to have passed. It records a full buyer
+allocation and transfers no tokens. `Confirmed` cannot expire.
 
-- `release` envoie 100 % au vendeur et passe à Settled.
-- `cancel` est uniquement permis dans `Accepted`, avant tout financement, et
-  exige les signatures du déposant et du bénéficiaire ainsi qu'un vault vide.
-  Il ne transfère rien. Après financement, l'annulation est refusée; un
-  remboursement passe par une allocation d'arbitrage ou l'expiration suivie
-  d'une réclamation par l'acheteur.
-- Après `decide` ou `expire`, chaque partie retire seulement son allocation,
-  une seule fois, vers sa propre ATA. Les fonds non réclamés restent dans
-  le coffre. Il n'y a pas de second délai qui les réattribue.
-- `close_escrow` exige Accepted, Settled ou Cancelled, et un coffre à
-  zéro. L'événement `EscrowClosed` est émis avant la suppression du compte.
+## Claims and closure
 
-## Écart avec le vérificateur actuel
+- `release` transfers the full escrow amount to the seller after buyer receipt
+  confirmation and marks the escrow `Settled`.
+- `claim` is available after `decide` or `expire`. The signer must be the
+  buyer or seller, can claim only their own positive allocation, and can claim
+  only once to their own associated token account.
+- Unclaimed allocations remain in the vault. There is no second deadline that
+  reassigns them.
+- `cancel` is allowed only in `Accepted`, before funding, with an empty vault.
+  Both buyer and seller must sign; cancellation does not transfer tokens.
+- `close_escrow` is allowed in `Accepted`, `Settled`, or `Cancelled` only when
+  the vault is empty. The program emits `EscrowClosed` before closing it.
 
-`deriveChainContractId` et `deriveEscrowAddress` produisent le même PDA.
-Le décodeur du compte, les indices de statut et l'instruction `refund`
-(absente : le remboursement est `cancel`, `expire` puis `claim`, ou
-`decide` Refund puis `claim`) ne correspondent pas à ce programme.
+## Verification notes
+
+The API verifier checks the Program ID, contract ID digest, derived PDA,
+instruction discriminator, ordered account addresses, required signers,
+instruction arguments, RPC transaction status/result, and the resulting
+escrow account state. It additionally checks exact SPL balance deltas for
+`deposit`, `release`, and `claim`, and requires no vault balance change for
+instructions that should not transfer funds. This backend verification is
+defense in depth; the program's on-chain constraints remain essential.
+
+The locally built artifact and the deployed Devnet artifact were both
+348,608 bytes and had the same SHA-256 digest:
+`1355379a670a9497e496278ad6719294d22fa663dd9830e4acec9cb4baeace1c`.
+This verifies artifact equality, not end-to-end financial behavior.
