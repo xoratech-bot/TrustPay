@@ -1,0 +1,296 @@
+/**
+ * DEMO DATA — clearly fictitious. Used while the backend API is not connected.
+ * Signatures, PDAs and slots below are placeholders, not real Solana Devnet values.
+ */
+import type { Contract, Party } from "./types";
+
+export const DEMO_TOKEN = {
+  symbol: "TPT",
+  decimals: 6,
+  mint: "TPTdemoMint1111111111111111111111111111111",
+} as const;
+
+export const ME: Party = {
+  displayName: "Ama Koffi",
+  walletAddress: "7xKpR2mVd8sLq4TnWb3cYh6fJz1aE5uG9oNiXQ9mD",
+  initials: "AK",
+};
+
+const kodjo: Party = { displayName: "Kodjo Studio", walletAddress: "3Fh2tY8pQw5nRk7mZx4cVb9sLd1gHj6aEu2oWvL8a", initials: "KS" };
+const lumen: Party = { displayName: "Agence Lumen", walletAddress: "9LmNq3Rt7Wy2Ux5Vb8Cd4Ef6Gh1Jk3Lp9Zs2Ai4Pq", initials: "AL" };
+const togoEquip: Party = { displayName: "Togo Equip SARL", walletAddress: "5TgE9qWx3Rc7Vn2Mb8Lk4Jh6Gf1Ds5Az9Px3Qy7Rt", initials: "TE" };
+const nunya: Party = { displayName: "Atelier Nunya", walletAddress: "8NuYa4Bc6De2Fg8Hj3Kl5Mn7Pq9Rs1Tu3Vw5Xy2Zk", initials: "AN" };
+const lex: Party = { displayName: "Cabinet Lex Lomé", walletAddress: "2LxL6mPq8Rs3Tu5Vw7Xy9Za1Bc3De5Fg7Hj9Kl2Wm", initials: "CL" };
+const kara: Party = { displayName: "Kara Logistique", walletAddress: "6KrL2Nb4Mc6Vx8Zl1Kj3Hg5Fd7Sa9Qw2Er4Ty6Uq", initials: "KL" };
+const sena: Party = { displayName: "Sena Tech", walletAddress: "4SnT8Gh2Jk4Lm6Np8Qr1St3Uv5Wx7Yz9Ab2Cd4Ef", initials: "ST" };
+
+const tpt = (whole: number) => (BigInt(whole) * 1_000_000n).toString();
+
+const base = {
+  tokenSymbol: DEMO_TOKEN.symbol,
+  tokenDecimals: DEMO_TOKEN.decimals,
+  tokenMint: DEMO_TOKEN.mint,
+  network: "devnet" as const,
+};
+
+export const SEED_CONTRACTS: Contract[] = [
+  {
+    ...base,
+    id: "TP-2026-0148",
+    reference: "TP-2026-0148",
+    title: "E-commerce website — Development",
+    description:
+      "Design and development of a responsive online store with integrated mobile payment, delivered to production together with its source code.",
+    amountMinor: tpt(4250),
+    dueAt: "2026-12-12T18:00:00Z",
+    reviewDays: 7,
+    acceptanceCriteria: [
+      { id: "c1", label: "Responsive site delivered to production" },
+      { id: "c2", label: "Mobile payment integrated and tested" },
+      { id: "c3", label: "Source code handed over to the repository" },
+    ],
+    splitAllowed: true,
+    refundConditions: "Full refund if delivery is not submitted before the due date.",
+    version: 2,
+    status: "DELIVERED",
+    buyer: ME,
+    seller: kodjo,
+    creatorRole: "seller",
+    escrowPda: "9QvTdemoEscrowPda3Wk",
+    txSignatures: ["4xK9demoSignatureT2pw"],
+    slot: 287114902,
+    acceptances: [
+      { partyWallet: kodjo.walletAddress, acceptedVersion: 2, reference: "9c1e…a04f", acceptedAt: "2026-11-19T10:12:00Z" },
+      { partyWallet: ME.walletAddress, acceptedVersion: 2, reference: "9c1e…a04f", acceptedAt: "2026-11-19T10:32:00Z" },
+    ],
+    evidence: [
+      { id: "e1", submittedBy: "seller", type: "document", title: "Screenshot of the live store", contentHash: "a91f…02bc", submittedAt: "2026-11-28T09:40:00Z" },
+      { id: "e2", submittedBy: "seller", type: "link", title: "Link to the code repository", contentHash: "51dd…7e10", submittedAt: "2026-11-28T09:42:00Z" },
+    ],
+    events: [
+      { id: "a1", actor: "Kodjo Studio", action: "CREATED", label: "Contract created", detail: "by 3Fh2…vL8a", timestamp: "2026-11-18T09:05:00Z" },
+      { id: "a2", actor: "Kodjo Studio", action: "AMENDED", label: "Amendment: due date moved to Dec 12", detail: "version 2", timestamp: "2026-11-18T17:50:00Z" },
+      { id: "a3", actor: "Ama Koffi", action: "ACCEPTED", label: "Version 2 accepted by both parties", detail: "fingerprint 9c1e…a04f", timestamp: "2026-11-19T10:32:00Z" },
+      { id: "a4", actor: "Ama Koffi", action: "FUNDED", label: "Funds locked in escrow", detail: "sig 4xK9…T2pw · slot 287 114 902", timestamp: "2026-11-19T14:08:00Z" },
+      { id: "a5", actor: "Kodjo Studio", action: "DELIVERED", label: "Delivery submitted by the seller", detail: "2 evidence items attached", timestamp: "2026-11-28T09:42:00Z" },
+    ],
+    createdAt: "2026-11-18T09:05:00Z",
+    updatedAt: "2026-11-28T09:42:00Z",
+  },
+  {
+    ...base,
+    id: "TP-2026-0142",
+    reference: "TP-2026-0142",
+    title: "Digital marketing engagement",
+    description: "A six-week social campaign: strategy, visual creation and a weekly performance report.",
+    amountMinor: tpt(2800),
+    dueAt: "2026-12-18T18:00:00Z",
+    reviewDays: 5,
+    acceptanceCriteria: [
+      { id: "c1", label: "Editorial calendar approved" },
+      { id: "c2", label: "24 posts published" },
+      { id: "c3", label: "Final performance report delivered" },
+    ],
+    splitAllowed: false,
+    refundConditions: "Pro-rata refund for posts not published, decided through arbitration.",
+    version: 1,
+    status: "IN_PROGRESS",
+    buyer: ME,
+    seller: lumen,
+    creatorRole: "buyer",
+    escrowPda: "7RtmdemoEscrowPda1Lu",
+    txSignatures: ["2bH7demoSignatureK3re"],
+    slot: 286902114,
+    acceptances: [
+      { partyWallet: ME.walletAddress, acceptedVersion: 1, reference: "1fa3…bb20", acceptedAt: "2026-11-10T08:00:00Z" },
+      { partyWallet: lumen.walletAddress, acceptedVersion: 1, reference: "1fa3…bb20", acceptedAt: "2026-11-10T11:20:00Z" },
+    ],
+    evidence: [],
+    events: [
+      { id: "b1", actor: "Ama Koffi", action: "CREATED", label: "Contract created", timestamp: "2026-11-09T16:00:00Z" },
+      { id: "b2", actor: "Agence Lumen", action: "ACCEPTED", label: "Version 1 accepted by both parties", detail: "fingerprint 1fa3…bb20", timestamp: "2026-11-10T11:20:00Z" },
+      { id: "b3", actor: "Ama Koffi", action: "FUNDED", label: "Funds locked in escrow", detail: "sig 2bH7…K3re", timestamp: "2026-11-10T15:44:00Z" },
+      { id: "b4", actor: "Agence Lumen", action: "STARTED", label: "Execution started", timestamp: "2026-11-11T08:00:00Z" },
+    ],
+    createdAt: "2026-11-09T16:00:00Z",
+    updatedAt: "2026-11-11T08:00:00Z",
+  },
+  {
+    ...base,
+    id: "TP-2026-0137",
+    reference: "TP-2026-0137",
+    title: "Equipment supply",
+    description: "Delivery of 12 configured workstations and their accessories, with a test report on receipt.",
+    amountMinor: tpt(1530),
+    dueAt: "2026-12-02T18:00:00Z",
+    reviewDays: 3,
+    acceptanceCriteria: [
+      { id: "c1", label: "12 workstations delivered and working" },
+      { id: "c2", label: "Test report with no blocking defect" },
+    ],
+    splitAllowed: true,
+    refundConditions: "Refund if the equipment does not match the specification.",
+    version: 1,
+    status: "DISPUTED",
+    buyer: ME,
+    seller: togoEquip,
+    creatorRole: "seller",
+    escrowPda: "3KpwdemoEscrowPda8Te",
+    txSignatures: ["6nQ2demoSignatureW9xa"],
+    slot: 285774310,
+    acceptances: [
+      { partyWallet: togoEquip.walletAddress, acceptedVersion: 1, reference: "e7b0…41cd", acceptedAt: "2026-11-02T09:00:00Z" },
+      { partyWallet: ME.walletAddress, acceptedVersion: 1, reference: "e7b0…41cd", acceptedAt: "2026-11-02T13:10:00Z" },
+    ],
+    evidence: [
+      { id: "d1", submittedBy: "seller", type: "document", title: "Screenshot of the delivered setup", contentHash: "a91f…02bc", submittedAt: "2026-11-22T10:00:00Z" },
+      { id: "d2", submittedBy: "buyer", type: "message", title: "Messages from Nov 24", contentHash: "77de…9c10", submittedAt: "2026-11-24T17:30:00Z" },
+      { id: "d3", submittedBy: "buyer", type: "report", title: "Test report — 3 defects", contentHash: "c3b0…e5a2", submittedAt: "2026-11-25T08:15:00Z" },
+    ],
+    dispute: {
+      id: "LT-2026-0019",
+      reference: "LT-2026-0019",
+      openedBy: "buyer",
+      reason: "Three workstations show hardware defects found during the acceptance test.",
+      status: "UNDER_REVIEW",
+      arbitrator: { displayName: "M. Sossou", initials: "MS" },
+      decisionDueAt: "2026-12-02T18:00:00Z",
+    },
+    events: [
+      { id: "c1", actor: "Togo Equip SARL", action: "CREATED", label: "Contract created", timestamp: "2026-11-01T15:00:00Z" },
+      { id: "c2", actor: "Ama Koffi", action: "ACCEPTED", label: "Version 1 accepted by both parties", timestamp: "2026-11-02T13:10:00Z" },
+      { id: "c3", actor: "Ama Koffi", action: "FUNDED", label: "Funds locked in escrow", detail: "sig 6nQ2…W9xa", timestamp: "2026-11-02T16:30:00Z" },
+      { id: "c4", actor: "Togo Equip SARL", action: "DELIVERED", label: "Delivery submitted by the seller", timestamp: "2026-11-22T10:00:00Z" },
+      { id: "c5", actor: "Ama Koffi", action: "DISPUTE_OPENED", label: "Dispute opened — funds frozen", detail: "LT-2026-0019", timestamp: "2026-11-25T08:20:00Z" },
+    ],
+    createdAt: "2026-11-01T15:00:00Z",
+    updatedAt: "2026-11-25T08:20:00Z",
+  },
+  {
+    ...base,
+    id: "TP-2026-0151",
+    reference: "TP-2026-0151",
+    title: "Legal translation — 40 pages",
+    description: "Certified French-to-English translation of a 40-page legal file, with a cross-review.",
+    amountMinor: tpt(1200),
+    dueAt: "2026-12-20T18:00:00Z",
+    reviewDays: 5,
+    acceptanceCriteria: [
+      { id: "c1", label: "40 pages translated and reviewed" },
+      { id: "c2", label: "Terminology glossary provided" },
+    ],
+    splitAllowed: false,
+    refundConditions: "Full refund if the translation is not delivered by the due date.",
+    version: 1,
+    status: "ACCEPTED",
+    buyer: ME,
+    seller: lex,
+    creatorRole: "seller",
+    txSignatures: [],
+    acceptances: [
+      { partyWallet: lex.walletAddress, acceptedVersion: 1, reference: "5c2a…d917", acceptedAt: "2026-11-27T09:00:00Z" },
+      { partyWallet: ME.walletAddress, acceptedVersion: 1, reference: "5c2a…d917", acceptedAt: "2026-11-27T15:45:00Z" },
+    ],
+    evidence: [],
+    events: [
+      { id: "f1", actor: "Cabinet Lex Lomé", action: "CREATED", label: "Contract created", timestamp: "2026-11-26T14:00:00Z" },
+      { id: "f2", actor: "Ama Koffi", action: "ACCEPTED", label: "Version 1 accepted by both parties", detail: "fingerprint 5c2a…d917", timestamp: "2026-11-27T15:45:00Z" },
+    ],
+    createdAt: "2026-11-26T14:00:00Z",
+    updatedAt: "2026-11-27T15:45:00Z",
+  },
+  {
+    ...base,
+    id: "TP-2026-0155",
+    reference: "TP-2026-0155",
+    title: "Visual identity — Logo and brand guide",
+    description: "Creation of a logo, its variants and a 12-page brand guide.",
+    amountMinor: tpt(650),
+    dueAt: "2026-12-15T18:00:00Z",
+    reviewDays: 4,
+    acceptanceCriteria: [
+      { id: "c1", label: "Three logo directions presented" },
+      { id: "c2", label: "Brand guide delivered as a PDF" },
+    ],
+    splitAllowed: false,
+    refundConditions: "Refund if no direction is presented before Dec 5.",
+    version: 1,
+    status: "PENDING_ACCEPTANCE",
+    buyer: ME,
+    seller: nunya,
+    creatorRole: "seller",
+    txSignatures: [],
+    acceptances: [
+      { partyWallet: nunya.walletAddress, acceptedVersion: 1, reference: "b8e4…3a71", acceptedAt: "2026-11-28T08:30:00Z" },
+    ],
+    evidence: [],
+    events: [
+      { id: "g1", actor: "Atelier Nunya", action: "CREATED", label: "Contract created", timestamp: "2026-11-28T08:20:00Z" },
+      { id: "g2", actor: "Atelier Nunya", action: "SENT", label: "Sent for acceptance", timestamp: "2026-11-28T08:30:00Z" },
+    ],
+    createdAt: "2026-11-28T08:20:00Z",
+    updatedAt: "2026-11-28T08:30:00Z",
+  },
+  {
+    ...base,
+    id: "TP-2026-0158",
+    reference: "TP-2026-0158",
+    title: "Server maintenance — December",
+    description: "Monitoring and preventive maintenance of the servers during December.",
+    amountMinor: tpt(900),
+    dueAt: "2026-12-31T18:00:00Z",
+    reviewDays: 3,
+    acceptanceCriteria: [{ id: "c1", label: "Monthly availability report delivered" }],
+    splitAllowed: false,
+    refundConditions: "Pro-rata refund for days without monitoring.",
+    version: 1,
+    status: "DRAFT",
+    buyer: sena,
+    seller: ME,
+    creatorRole: "seller",
+    txSignatures: [],
+    acceptances: [],
+    evidence: [],
+    events: [{ id: "h1", actor: "Ama Koffi", action: "CREATED", label: "Draft created", timestamp: "2026-11-27T19:00:00Z" }],
+    createdAt: "2026-11-27T19:00:00Z",
+    updatedAt: "2026-11-27T19:00:00Z",
+  },
+  {
+    ...base,
+    id: "TP-2026-0120",
+    reference: "TP-2026-0120",
+    title: "Freight Lomé — Kara",
+    description: "Transport of 3 pallets between Lomé and Kara with a signed proof of receipt.",
+    amountMinor: tpt(980),
+    dueAt: "2026-11-15T18:00:00Z",
+    reviewDays: 2,
+    acceptanceCriteria: [{ id: "c1", label: "Signed delivery note" }],
+    splitAllowed: false,
+    refundConditions: "Refund if the goods are not delivered.",
+    version: 1,
+    status: "RELEASED",
+    buyer: ME,
+    seller: kara,
+    creatorRole: "buyer",
+    escrowPda: "1ZxadeMoEscrowPda4Kr",
+    txSignatures: ["8pL4demoSignatureR1ka", "3mQ8demoSignatureRele"],
+    slot: 283001223,
+    acceptances: [],
+    evidence: [],
+    events: [
+      { id: "i1", actor: "Ama Koffi", action: "CREATED", label: "Contract created", timestamp: "2026-11-05T10:00:00Z" },
+      { id: "i2", actor: "Ama Koffi", action: "FUNDED", label: "Funds locked in escrow", timestamp: "2026-11-06T09:00:00Z" },
+      { id: "i3", actor: "Kara Logistique", action: "DELIVERED", label: "Delivery submitted by the seller", timestamp: "2026-11-13T16:00:00Z" },
+      { id: "i4", actor: "Ama Koffi", action: "RELEASED", label: "Funds released to the beneficiary", detail: "sig 3mQ8…Rele", timestamp: "2026-11-14T08:30:00Z" },
+    ],
+    createdAt: "2026-11-05T10:00:00Z",
+    updatedAt: "2026-11-14T08:30:00Z",
+  },
+];
+
+/** Monthly secured volume for the dashboard chart (demo, whole TPT). */
+export const DEMO_VOLUME = [
+  { m: "J", v: 2100 }, { m: "F", v: 3400 }, { m: "M", v: 2900 }, { m: "A", v: 4300 },
+  { m: "M", v: 3800 }, { m: "J", v: 5200 }, { m: "J", v: 4600 }, { m: "A", v: 6400 },
+  { m: "S", v: 5500 }, { m: "O", v: 7300 }, { m: "N", v: 8580 }, { m: "D", v: 0 },
+];
