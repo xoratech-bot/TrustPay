@@ -6,10 +6,11 @@ TrustPay is a wallet-authenticated escrow platform built around one custom Solan
 
 - **Target cluster:** Solana Devnet
 - **Declared program ID:** `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`
-- **Devnet deployment:** Not deployed or verified as of 2026-11-28. The ID above is configured in `Anchor.toml`, `declare_id!`, and the local build keypair; a Devnet account lookup found no program at this address. It must not be treated as a live deployment.
-- **Deployment transaction:** None recorded; there is no transaction signature or Explorer link to report.
+- **Devnet deployment:** Verified live on 2026-11-28. Devnet program data is owned by `BPFLoaderUpgradeab1e11111111111111111111111`, with update authority `3ggQ9B2egfgvMuu4mDg7opYeVc91sjSYfDRxyrabC17B`.
+- **Deployment Explorer:** [View the program on Solana Explorer](https://explorer.solana.com/address/FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW?cluster=devnet)
+- **Deployment transaction:** The exact deployment transaction signature was not retained in the repository. Report it only after recovery from the deployment authority transaction history.
 
-The backend and program are configured for Devnet, but the project is not Devnet-ready until a funded deployment wallet is configured, the program is deployed, and its on-chain account is verified.
+The backend and program are configured for Devnet. The deployed ELF matches the currently built local artifact exactly by size and SHA-256.
 
 ## Architecture
 

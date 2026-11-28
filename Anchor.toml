@@ -10,7 +10,7 @@ escrow = "FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW"
 
 [provider]
 cluster = "devnet"
-wallet = "~/.config/solana/id.json"
+wallet = "~/.config/solana/trustpay-devnet.json"
 
 [scripts]
 test = "npx vitest run"

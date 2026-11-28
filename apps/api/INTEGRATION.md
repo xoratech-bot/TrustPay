@@ -122,9 +122,7 @@ pas un test de mise à niveau sur une copie d'une base de production.
 
 - L'API est configurée pour Devnet; un genesis hash différent rend la
   vérification indisponible.
-- La vérification a été testée avec RPC simulé et avec PostgreSQL local. Aucun
-  validateur Solana réel n'a encore validé ce parcours dans cette session.
-- Le programme `Anchor` doit encore être compilé en SBF et ses tests de flux
-  exécutés avec un ELF à jour avant de déclarer l'intégration prête.
-- Confirmer l'IDL, le program ID déployé, les paramètres d'initialisation et
-  les résultats de tests Anchor avant tout usage Devnet.
+- La vérification backend a été testée avec RPC simulé et PostgreSQL local.
+- Le programme est déployé sur Devnet et son ELF correspond exactement à
+  l'artefact local vérifié. Le parcours financier réel reste à valider avec des
+  comptes, mint et signatures de démonstration autorisés.
