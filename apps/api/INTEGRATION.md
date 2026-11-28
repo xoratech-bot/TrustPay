@@ -1,128 +1,131 @@
-# Correspondance provisoire API / Anchor
+# API and Anchor Integration Reference
 
-Document de travail décrivant le code présent, non canonique. Il ne remplace ni
-OpenAPI ni les types partagés. Les changements de contrat partagé doivent être
-coordonnés avant intégration frontend.
+This document describes the current implementation. It complements
+[`docs/openapi.yaml`](../../docs/openapi.yaml) and the shared TypeScript types;
+it does not replace them.
 
-## Routes API
+## API routes
 
-Les routes privées utilisent `Authorization: Bearer <accessToken>`. Le wallet
-est tiré de la session vérifiée; `x-user-wallet` n'est pas une identité.
-Les succès retournent les objets directement, sans enveloppe `data`; les
-erreurs utilisent `{ error: { code, message, details, requestId } }`.
+Private routes use `Authorization: Bearer <accessToken>`. The authenticated
+wallet is derived from the verified session, not from a caller-supplied
+`x-user-wallet` header. Successful responses return their resource directly;
+errors use `{ error: { code, message, details, requestId } }`.
 
-| Route | Requête | Résultat |
+| Route | Request | Result |
 |---|---|---|
-| `GET /api/v1/health` | — | état du service et réseau |
-| `POST /api/v1/auth/challenge` | `{ walletAddress }` | nonce, message exact à signer, expiration |
-| `POST /api/v1/auth/verify` | `{ walletAddress, nonce, signature }` | bearer aléatoire et expiration |
-| `POST /api/v1/auth/logout` | — | révocation de la session |
-| `POST /api/v1/contracts` | termes, `amountMinor`, wallets, mint, échéance | contrat `DRAFT` et `termsHash` canonique |
-| `GET /api/v1/contracts` | — | contrats de l'utilisateur |
-| `GET /api/v1/contracts/:contractId` | — | contrat, événements et preuves |
-| `POST /api/v1/contracts/:contractId/accept` | `{ acceptedVersion, termsHash, signature? }` | acceptation versionnée |
-| `POST /api/v1/contracts/:contractId/funding-intent` | — | PDA, mint, vault, comptes et instructions `initialize`, `deposit` |
-| `POST /api/v1/contracts/:contractId/transactions/confirm` | `{ signature, operation, escrowPda? }` | vérifie la transaction puis persiste la confirmation |
-| `POST /api/v1/contracts/:contractId/delivery` | preuve de livraison | preuve API; action Anchor `deliver` encore requise |
-| `POST /api/v1/contracts/:contractId/confirm-completion` | — | intention API; action Anchor `confirm_receipt` encore requise |
-| `POST /api/v1/contracts/:contractId/disputes` | `{ reason }` | litige API; action `open_dispute` encore requise |
-| `GET /api/v1/contracts/:contractId/disputes` | — | litige et preuves |
-| `POST /api/v1/disputes/:disputeId/evidence` | preuve | preuve rattachée au litige |
-| `POST /api/v1/disputes/:disputeId/decision` | décision et allocations partielles optionnelles | décision API; action `decide` encore requise, aucun transfert |
+| `GET /api/v1/health` | — | Service and network status |
+| `POST /api/v1/auth/challenge` | `{ walletAddress }` | Nonce, exact message to sign, expiry |
+| `POST /api/v1/auth/verify` | `{ walletAddress, nonce, signature }` | Bearer token and expiry |
+| `POST /api/v1/auth/logout` | — | Revokes the session |
+| `POST /api/v1/contracts` | Terms, `amountMinor`, wallets, mint, due date | `DRAFT` contract and canonical `termsHash` |
+| `GET /api/v1/contracts` | — | Contracts visible to the authenticated wallet |
+| `GET /api/v1/contracts/:contractId` | — | Contract, events, and evidence |
+| `POST /api/v1/contracts/:contractId/accept` | `{ acceptedVersion, termsHash, signature }` | Versioned, cryptographically signed acceptance |
+| `POST /api/v1/contracts/:contractId/funding-intent` | — | Expected PDA, mint, vault, accounts, and `initialize`/`deposit` parameters |
+| `POST /api/v1/contracts/:contractId/transactions/confirm` | `{ signature, operation, escrowPda? }` | Verifies transaction and persists confirmation |
+| `POST /api/v1/contracts/:contractId/delivery` | Evidence object | API evidence plus required on-chain `deliver` action |
+| `POST /api/v1/contracts/:contractId/confirm-completion` | — | Receipt intent plus required `confirm_receipt` action |
+| `POST /api/v1/contracts/:contractId/disputes` | `{ reason }` | API dispute record plus required `open_dispute` action |
+| `GET /api/v1/contracts/:contractId/disputes` | — | Dispute and evidence |
+| `POST /api/v1/disputes/:disputeId/evidence` | Evidence object | Evidence associated with the dispute |
+| `POST /api/v1/disputes/:disputeId/decision` | Decision and optional partial amounts | API decision plus required on-chain `decide`; no transfer |
 
-`amountMinor` et allocations sont des entiers décimaux en unités minimales.
-Pour `partial`, les deux allocations sont requises, non nulles et leur somme
-doit être exactement le montant du contrat. `release` alloue tout au vendeur;
-`refund` alloue tout à l'acheteur. Chaque bénéficiaire doit soumettre sa propre
-transaction `claim`; l'API ne permet pas de réclamer pour l'autre wallet.
+`amountMinor` and allocations are decimal integer strings in token minor
+units. For `partial`, both allocations are required, positive, and must sum
+exactly to the contract amount. `release` allocates all funds to the seller;
+`refund` allocates all funds to the buyer. Each beneficiary must submit their
+own `claim` transaction. There is no dedicated claim HTTP route: claim
+signatures are submitted through `transactions/confirm`.
 
-La confirmation de toute instruction passe par la route générique
-`transactions/confirm`. Opérations admises : `initialize`, `deposit`,
-`deliver`, `confirm_receipt`, `open_dispute`, `decide`, `expire`, `release`,
-`claim`, `cancel`, `close_escrow`. Il n'existe pas de route dédiée `claim`.
-Chaque signature est réservée de façon unique; sa réutilisation pour un autre
-contrat ou une autre opération est refusée.
+The confirmation endpoint accepts `initialize`, `deposit`, `deliver`,
+`confirm_receipt`, `open_dispute`, `decide`, `expire`, `release`, `claim`,
+`cancel`, and `close_escrow`. Each transaction signature is uniquely reserved;
+reusing it for another contract or operation is rejected.
 
-## États et transitions
+## API and on-chain states
 
-`DRAFT` et `PENDING_ACCEPTANCE` sont des états API sans compte escrow.
-Après les deux acceptations, le backend est `ACCEPTED`; `initialize` crée le
-compte Anchor en `Accepted`. La progression confirmée par le vérificateur est :
+`DRAFT` and `PENDING_ACCEPTANCE` are API-only states without an escrow account.
+After both parties accept, the API reports `ACCEPTED`; `initialize` creates
+the on-chain escrow in `Accepted`.
 
-| Événement confirmé | État API | État Anchor |
+| Confirmed event | API status | Anchor status |
 |---|---|---|
 | `initialize` | `ACCEPTED` | `Accepted` |
 | `deposit` | `FUNDED` | `Funded` |
 | `deliver` | `DELIVERED` | `Delivered` |
 | `confirm_receipt` | `CONFIRMED` | `Confirmed` |
 | `open_dispute` | `DISPUTED` | `Disputed` |
-| `decide` ou `expire` | `AWAITING_CLAIMS` | `AwaitingClaims` |
-| première allocation réclamée | `PARTIALLY_SETTLED` | `PartiallySettled` |
-| toutes les allocations réclamées, ou `release` | `SETTLED` | `Settled` |
-| `cancel` mutuel avant financement | `CANCELLED` | `Cancelled` |
-| `close_escrow` | inchangé | compte fermé |
+| `decide` or `expire` | `AWAITING_CLAIMS` | `AwaitingClaims` |
+| First successful claim, while another allocation remains | `PARTIALLY_SETTLED` | `PartiallySettled` |
+| All allocations claimed, or normal `release` | `SETTLED` | `Settled` |
+| Mutual `cancel` before funding | `CANCELLED` | `Cancelled` |
+| `close_escrow` | Unchanged | Escrow account closed |
 
-Les routes de preuve de livraison, de réception, de litige et de décision
-peuvent enregistrer une intention ou une donnée API avant sa transaction
-Anchor. Elles ne constituent pas une preuve de l'état ni du mouvement de fonds
-on-chain. La persistance de la transaction confirmée est le point de contrôle
-pour les états financiers.
+Delivery evidence, buyer receipt intent, dispute metadata, and the API-side
+arbitration record can be stored before their corresponding Anchor transaction
+is submitted. They are not proof of on-chain state or token movement. A
+financial state transition is persisted only after the transaction verifier
+confirms the on-chain operation.
 
-## Instructions et comptes Anchor
+## Anchor interface
 
-Programme déclaré : `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`.
-PDA : `find_program_address([b"escrow", SHA-256(UTF-8(UUID canonique))],
-program_id)`. Le vault est l'ATA du PDA pour le mint et le Token Program.
+Program ID: `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`.
 
-| Instruction | Comptes (ordre Anchor) | Signataire(s) | Contrôles métier |
+The escrow PDA is derived with
+`findProgramAddress([b"escrow", SHA-256(UTF-8(canonical API contract ID))],
+program_id)`. The vault is the PDA's associated token account for the recorded
+mint and token program.
+
+| Instruction | Ordered accounts | Signer(s) | Main checks |
 |---|---|---|---|
-| `initialize` | escrow, mint, vault, depositor, beneficiary, arbitrator, token program, ATA program, system program | acheteur/déposant | identifiant, montant u64, échéances, mint sans extensions interdites, wallets distincts |
-| `deposit` | escrow, mint, depositor ATA, vault, depositor, token program | acheteur | montant exact vers le vault |
-| `deliver` / `confirm_receipt` | escrow, authority | vendeur / acheteur | `Funded → Delivered → Confirmed` |
-| `open_dispute` | escrow, authority | acheteur ou vendeur | depuis `Funded`, `Delivered` ou `Confirmed` |
-| `decide` | escrow, vault, mint, arbitrator, token program | arbitre | allocations persistées, aucun transfert |
-| `expire` | escrow, vault, mint, authority, token program | acheteur ou vendeur | délai Anchor écoulé, allocation totale acheteur, aucun transfert |
-| `release` | escrow, mint, vault, seller ATA, authority, token program | acheteur ou vendeur | depuis `Confirmed`, transfert total vendeur |
-| `claim` | escrow, mint, vault, destination, claimant, token program | bénéficiaire réclamant | destination ATA du signataire, allocation propre, une seule fois |
-| `cancel` | escrow, mint, vault, buyer ATA, depositor, beneficiary, token program | acheteur et vendeur | uniquement `Accepted`, vault vide; aucune annulation unilatérale |
-| `close_escrow` | escrow, mint, vault, depositor, token program | acheteur | `Accepted`, `Settled` ou `Cancelled`, vault vide |
+| `initialize` | escrow, mint, vault, depositor, beneficiary, arbitrator, token program, ATA program, system program | Buyer/depositor | Contract ID, `u64` amount, deadlines, safe mint, distinct parties |
+| `deposit` | escrow, mint, depositor ATA, vault, depositor, token program | Buyer | Exact escrow amount transferred to vault |
+| `deliver` / `confirm_receipt` | escrow, authority | Seller / buyer | `Funded → Delivered → Confirmed` |
+| `open_dispute` | escrow, authority | Buyer or seller | Allowed funded/delivered/confirmed states |
+| `decide` | escrow, vault, mint, arbitrator, token program | Arbitrator | Exact allocations; no token transfer |
+| `expire` | escrow, vault, mint, authority, token program | Buyer or seller | Applicable Anchor deadline elapsed; buyer allocation |
+| `release` | escrow, mint, vault, seller ATA, authority, token program | Either party | Requires `Confirmed`; transfers full amount to seller |
+| `claim` | escrow, mint, vault, destination, claimant, token program | Claiming beneficiary | Own allocation, own ATA, not already claimed |
+| `cancel` | escrow, mint, vault, buyer ATA, depositor, beneficiary, token program | Buyer and seller | Only `Accepted`; empty vault; both signatures |
+| `close_escrow` | escrow, mint, vault, depositor, token program | Buyer/depositor | Allowed terminal/unfunded state; empty vault |
 
-Le compte `Escrow` occupe 261 octets. Les offsets sont documentés dans
-[INTERFACE.md](../../programs/escrow/INTERFACE.md). Le vérificateur compare le
-program ID, les discriminateurs Anchor, le PDA, les comptes ordonnés, les
-signataires requis, les arguments, le statut de signature et le résultat RPC.
-Il vérifie aussi l'état du compte escrow et les deltas exacts des soldes token
-pour `deposit`, `release` et `claim`; pour les opérations sans transfert, le
-delta du vault doit être nul. Ce contrôle backend ne remplace pas les
-contraintes de sécurité du programme.
+The serialized `Escrow` account is 261 bytes. Account offsets and instruction
+discriminators are listed in the [program interface specification](../../programs/escrow/INTERFACE.md).
 
-La décision devient `frozen_on_chain` uniquement après confirmation de
-`decide`. Les allocations et les signatures de réclamation sont enregistrées
-dans PostgreSQL. Les fonds non réclamés restent dans le vault; le programme
-n'impose pas de seconde échéance de réattribution.
+## Verification performed by the API
 
-## Migrations PostgreSQL
+The verifier checks the configured program ID, contract ID digest, derived
+PDA, expected Anchor instruction discriminator, exact ordered instruction
+accounts, required transaction signers, instruction arguments, transaction
+signature and result, and escrow account owner/discriminator/state. It checks
+exact token balance deltas for `deposit`, `release`, and `claim`; for
+operations expected not to transfer, it requires no vault balance change.
+These checks do not replace Anchor account constraints.
 
-`001_initial.sql` reste la migration historique. Les évolutions sont
-forward-only : `002_backend_consolidation.sql` ajoute le schéma backend,
-convertit les montants vers `NUMERIC(20,0)`, remplit le wallet créateur et
-calcule l'identifiant SHA-256 on-chain des contrats déjà présents;
-`003_onchain_workflow.sql` ajoute les états Anchor, allocations et opérations
-de claims. La migration 002 requiert l'extension PostgreSQL `pgcrypto` dans le
-schéma `public`. Le runner sérialise les migrations avec un verrou consultatif
-et compare les checksums SHA-256 des fichiers déjà enregistrés.
+The allocation becomes marked as confirmed on-chain only after the `decide`
+transaction is verified. Allocation and claim metadata are persisted in
+PostgreSQL. Unclaimed funds remain in the vault; the program does not enforce
+a second deadline that reassigns them.
 
-Une base historique sans `schema_migrations` doit être inspectée et baselinée
-explicitement avant déploiement; le runner ne peut pas déduire quelles
-migrations ont réellement été appliquées. Les tests d'intégration automatisés
-rejouent les migrations sur un schéma temporaire PostgreSQL; ils ne remplacent
-pas un test de mise à niveau sur une copie d'une base de production.
+## PostgreSQL migrations
 
-## Limites d'intégration
+`001_initial.sql` is historical. Forward-only migrations 002-004 add backend
+fields, on-chain workflow state, and mandatory acceptance signatures.
+Migration 002 installs `pgcrypto` in the `public` schema. The migration runner
+uses an advisory lock and SHA-256 checksums.
 
-- L'API est configurée pour Devnet; un genesis hash différent rend la
-  vérification indisponible.
-- La vérification backend a été testée avec RPC simulé et PostgreSQL local.
-- Le programme est déployé sur Devnet et son ELF correspond exactement à
-  l'artefact local vérifié. Le parcours financier réel reste à valider avec des
-  comptes, mint et signatures de démonstration autorisés.
+A legacy database without `schema_migrations` must be inspected and explicitly
+baselined before upgrading; the runner cannot infer which migrations were
+previously applied. Automated integration tests replay migrations in a
+temporary PostgreSQL schema, but they do not replace an upgrade rehearsal on a
+copy of a production database.
+
+## Integration status
+
+- The API is configured for Devnet and rejects a different RPC genesis hash.
+- Backend verifier tests use simulated RPC responses; they do not demonstrate
+  a live backend-confirmed Devnet transaction.
+- The program is deployed on Devnet, and its ELF matched the local verified
+  artifact by size and SHA-256.
+- A complete Devnet financial flow, including a test-token deposit and
+  settlement, remains **not tested**.
