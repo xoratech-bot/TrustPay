@@ -1,79 +1,185 @@
 # TrustPay
 
-TrustPay est un MVP d'escrow contractuel sur Solana Devnet. Il couvre la création de contrat, l'acceptation des deux parties, le dépôt SPL vérifié, la preuve de livraison, le litige et les décisions d'un arbitre démonstrateur configuré.
+**TrustPay is digital trust infrastructure for agreements that need clear
+terms, traceable milestones, and enforceable settlement.** It combines
+wallet-authenticated digital agreements, a PostgreSQL-backed API, and a
+Solana program that holds SPL tokens in escrow.
 
-Ce dépôt est initialisé le 27 novembre 2026. Il ne contient aucun token réel, aucune clé privée et aucun déploiement mainnet.
+The MVP focuses on a single agreement workflow on Solana Devnet. It is not
+simply a payment app: it models agreement acceptance, delivery, receipt,
+disputes, arbitration decisions, and beneficiary claims as separate,
+verifiable steps.
 
-## Structure
+## The problem and our approach
 
-- `apps/api` : API REST Node.js/TypeScript
-- `packages/shared` : types TypeScript canoniques
-- `programs/escrow` : programme Anchor
-- `docs/openapi.yaml` : contrat API
-- `migrations/001_initial.sql` : schéma PostgreSQL de référence
-- `docs/` : architecture, modèle de données, sécurité, décisions et statut
+When parties agree to exchange work, goods, or services, they may lack a
+shared, transparent way to record terms, hold funds during performance, and
+settle disagreements. TrustPay explores how signed digital agreements and
+programmable escrow can make those steps more traceable without giving the
+backend custody of users' wallets.
 
-## Prérequis vérifiés
+The parties sign agreement acceptances with their own wallets. The buyer funds
+an on-chain escrow. Delivery and receipt are recorded as distinct milestones.
+If a dispute occurs, a human arbitrator records an allocation decision on-chain.
+The decision does not itself transfer funds: each beneficiary submits a
+separate claim for their own allocation.
 
-- Node.js 26.13.1
-- npm 11.20.0
-- Rust 1.100.0
-- Solana CLI 4.1.2
-- Anchor CLI 1.2.1
-- PostgreSQL 17.12
+## Arbitration and partial allocation
 
-## Installation
+The arbitrator can record:
+
+- **Release:** 100% of the distributable amount to the seller.
+- **Refund:** 100% to the buyer.
+- **Partial allocation:** an exact integer amount for each party, such as 70
+  units to the seller and 30 to the buyer out of 100.
+
+All amounts use the token's smallest units. The allocation sum must equal the
+escrow amount exactly. The program validates the beneficiary and destination,
+and records each claim to prevent an unauthorized or repeated withdrawal.
+Unclaimed funds remain in the escrow vault; the MVP does not reassign them
+automatically.
+
+## Architecture
+
+- **Wallet client:** signs authentication challenges, agreement acceptances,
+  and Solana transactions. Private keys remain with the wallet. This repository
+  does not include a production frontend.
+- **REST API:** Node.js, Express, and TypeScript handle sessions, agreement
+  workflows, evidence references, idempotency, and RPC verification.
+- **PostgreSQL:** stores agreement metadata, signed acceptances, sessions,
+  transaction confirmations, disputes, allocations, and audit history.
+- **Solana program:** one Anchor escrow program owns on-chain state and SPL
+  token vaults. Program constraints, not API trust, protect escrow funds.
+- **Shared contracts and OpenAPI:** expose TypeScript data types and the REST
+  API description.
+
+For detailed behavior, see the [architecture](docs/ARCHITECTURE.md),
+[security notes](docs/SECURITY.md), [data model](docs/DATA_MODEL.md),
+[API integration guide](apps/api/INTEGRATION.md), and
+[Anchor interface](programs/escrow/INTERFACE.md).
+
+## Implementation and evidence
+
+| Area | Status |
+|---|---|
+| Wallet challenge authentication and persisted sessions | Implemented |
+| Versioned agreement acceptance with required wallet signatures | Implemented |
+| Anchor escrow, receipt confirmation, dispute, arbitration, claims, mutual cancellation | Implemented |
+| Release, refund, and exact partial allocations | Implemented and covered by local flow tests |
+| Devnet program deployment | Deployed and queried successfully |
+| Deployed ELF compared with local build | Verified by matching byte length and SHA-256 |
+| Backend RPC verification | Implemented; automated verifier tests use simulated RPC responses |
+| API/PostgreSQL test suite | 34 tests passed in the latest recorded local run |
+| Rust escrow flow tests | 11 tests passed in the latest recorded local run |
+| Complete financial flow on Devnet | Not tested end to end |
+| Mainnet, fiat, and production use | Not implemented |
+
+Test results are local evidence, not proof of a complete Devnet user journey.
+See [Project Status](docs/STATUS.md) for limitations and the roadmap.
+
+## Solana Devnet deployment
+
+- **Network:** Solana Devnet
+- **Program ID:** `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`
+- **Deployment authority:** `3ggQ9B2egfgvMuu4mDg7opYeVc91sjSYfDRxyrabC17B`
+- **Explorer:** [TrustPay escrow program on Devnet](https://explorer.solana.com/address/FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW?cluster=devnet)
+
+The on-chain program account was queried and its deployed data downloaded.
+The deployed ELF matched the local SBF artifact by length (348,608 bytes) and
+SHA-256:
+`1355379a670a9497e496278ad6719294d22fa663dd9830e4acec9cb4baeace1c`.
+This verifies the deployed artifact matches that local build; it does not
+prove that a complete financial workflow has been tested on Devnet. The
+deployment transaction signature is not currently recorded in the repository.
+
+## Install and run the API
+
+### Prerequisites
+
+- Node.js 20 or later and npm.
+- PostgreSQL.
+- Solana CLI and Anchor CLI 1.2.1 for Anchor builds.
+- Rust toolchain compatible with the repository's Solana SBF build.
+
+The local flow-test artifact was built with Solana platform-tools v1.57 and
+its Rust 1.95 SBPF compiler, then tested with `solana-program-test` 2.3.1.
+Use a compatible toolchain when rebuilding the SBF artifact.
+
+### Setup
 
 ```bash
-npm install
-npm run build
-cp .env.example apps/api/.env
+git clone --branch release/dev3pack-final --single-branch https://github.com/xoratech-bot/TrustPay.git
+cd TrustPay
+npm ci
+cp apps/api/.env.example apps/api/.env
 ```
 
-Ne renseignez jamais de seed phrase ou de clé privée dans le fichier `.env`.
+Create a PostgreSQL database and set `DATABASE_URL` in `apps/api/.env` to
+credentials for a local development role. The migration role needs permission
+to create the project tables and the `pgcrypto` extension in the `public`
+schema. Use a separate, least-privilege migration role for production.
 
-## Lancer le backend
+The example configuration targets Devnet and includes the deployed
+`SOLANA_ESCROW_PROGRAM_ID`. Set `SOLANA_ARBITER_WALLET` to a valid public key
+that is different from the contract parties. Configure `AUTH_DOMAIN` and
+`CORS_ORIGINS` for the local client as needed. Do not put private keys or seed
+phrases in `.env`.
+
+Apply migrations and build:
+
+```bash
+npm run migrate --workspace @trustpay/api
+npm run build
+```
+
+Start the API:
 
 ```bash
 npm run dev:api
 curl http://127.0.0.1:3001/api/v1/health
 ```
 
-L'API de démonstration utilise un dépôt mémoire. Le schéma PostgreSQL reste disponible dans `migrations/`; son branchement durable fait partie de l'intégration suivante.
+The default API address is `http://127.0.0.1:3001`. Wallets authenticate by
+signing a one-time challenge; protected routes require the returned Bearer
+token.
 
-## Tests
+## Build and tests
 
 ```bash
 npm test
-npm run build
-anchor build
+TEST_DATABASE_URL='postgresql:///trustpay_test?host=/var/run/postgresql' npm test
+anchor build --ignore-keys
+cargo test -p escrow --test flow -- --test-threads=1
 ```
 
-Les tests API couvrent l'IDOR, les transitions de dépôt, les litiges, l'autorisation arbitre, les preuves répétées et les signatures répétées.
+The first API test command runs the unit and mocked-RPC tests; PostgreSQL
+integration tests are skipped when `TEST_DATABASE_URL` is unset. The second
+command requires a local test database. `anchor build --ignore-keys` preserves
+the declared program ID and does not deploy. The Rust flow suite runs locally
+and requires a freshly built `target/deploy/escrow.so`.
 
-## Configuration Solana
+## Repository map
 
-```bash
-solana config set --url devnet
+```text
+apps/api/                  REST API, PostgreSQL repository, verifier, tests
+packages/shared/           Shared TypeScript contracts and statuses
+programs/escrow/           Anchor program, interface notes, Rust flow tests
+migrations/                Forward-only PostgreSQL migrations
+docs/                       Architecture, status, security, and data model
+docs/presentation/          Pitch, demo outline, and jury FAQ
+docs/openapi.yaml           REST API contract
+Anchor.toml                 Anchor program ID and Devnet provider configuration
+Cargo.toml                  Rust workspace configuration
 ```
 
-Avant déploiement, créez un portefeuille d'équipe hors dépôt, demandez des SOL Devnet et remplissez `SOLANA_ESCROW_PROGRAM_ID` avec le programme déployé.
+## For hackathon reviewers
 
-```bash
-anchor build
-anchor deploy --provider.cluster devnet
-```
+- [Project status and roadmap](docs/STATUS.md)
+- [Short pitch](docs/presentation/PITCH.md)
+- [Demo walkthrough](docs/presentation/DEMO_SCRIPT.md) — proposed flow; the
+  full Devnet financial journey is not yet verified.
+- [Jury FAQ](docs/presentation/JURY_FAQ.md)
 
-Le dépôt ne fournit ni payer, ni clé de programme, ni seed phrase.
-
-## Démonstration
-
-1. Créez un contrat avec `x-user-wallet` défini sur le wallet acheteur ou vendeur.
-2. Faites accepter le contrat par les deux wallets.
-3. Appelez l'intention de financement.
-4. Signez le dépôt SPL sur Devnet.
-5. Soumettez la signature à la confirmation; le backend interroge directement le RPC.
-6. Déclarez une livraison, puis confirmez-la côté acheteur.
-7. Vérifiez une libération ou ouvrez un litige.
-
-Une réponse HTTP ne prouve pas une transaction. Seule une signature confirmée obtenue auprès du RPC peut changer l'état financier.
+TrustPay is an MVP and has not been audited for mainnet or production use.
+Read the [security limitations](docs/SECURITY.md) before evaluating its
+readiness.
