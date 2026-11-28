@@ -9,6 +9,10 @@ export type ContractStatus =
   | "RELEASED"
   | "REFUNDED"
   | "EXPIRED"
+  | "CONFIRMED"
+  | "AWAITING_CLAIMS"
+  | "PARTIALLY_SETTLED"
+  | "SETTLED"
   | "CANCELLED";
 
 export interface CreateContractInput {
@@ -38,6 +42,9 @@ export interface Contract {
   status: ContractStatus;
   escrowPda: string | null;
   txSignatures: string[];
+  termsHash?: string | null;
+  reviewPeriodSecs?: number;
+  disputeTimeoutSecs?: number;
   createdAt: string;
   updatedAt: string;
 }

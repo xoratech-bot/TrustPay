@@ -1,8 +1,9 @@
 # Sécurité
 
-## Contrôles implémentés ou prévus
+## Contrôles implémentés
 
-- En-tête de wallet de démonstration et contrôle d'appartenance sur chaque ressource.
+- Authentification cryptographique wallet par challenge à usage unique.
+- Sessions opaques persistées avec expiration et révocation.
 - Validation Zod côté serveur.
 - Montants en chaînes d'entiers.
 - Vérification directe des signatures par RPC Solana.
@@ -13,9 +14,8 @@
 
 ## Limites actuelles
 
-- Le stockage API est mémoire et doit être remplacé par PostgreSQL pour toute persistance.
-- L'authentification `x-user-wallet` est un mécanisme de démonstration, pas une preuve cryptographique d'identité. Une production doit vérifier une signature wallet/session.
-- Le funding-intent ne construit pas encore automatiquement la transaction.
-- Le programme utilise une PDA placeholder jusqu'au déploiement Devnet et reste à auditer.
-- Le partage partiel est explicitement refusé par le programme MVP.
-- Les preuves sont des références: elles ne prouvent pas seules la conformité d'un livrable.
+- Le programme est déployé sur Devnet; aucune transaction financière de démonstration n'a été réalisée dans cette session.
+- Le backend ne construit pas lui-même une transaction finale et ne possède pas les clés des parties.
+- Les preuves restent des références; elles ne prouvent pas seules la conformité matérielle d'un livrable.
+- Le rate limiter mémoire doit être remplacé par un magasin partagé pour un déploiement horizontal.
+- Une base PostgreSQL historique doit être baselinée explicitement avant migration en production.

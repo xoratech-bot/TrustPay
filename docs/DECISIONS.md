@@ -1,12 +1,13 @@
 # Journal des décisions
 
-## 27 novembre 2026
+## 27-28 novembre 2026
 
 - Dépôt central initialement vide: création d'une base monorepo backend/Solana.
 - Devnet uniquement; aucune fonction mainnet ou fiat.
 - PostgreSQL installé et retenu, avec migration SQL initiale.
-- Dépôt mémoire pour permettre un démarrage immédiat et reproductible; non persistant.
-- Authentification de démonstration par `x-user-wallet`; elle sera remplacée avant tout usage public.
+- Authentification cryptographique wallet par challenge; sessions persistées avec révocation.
 - Jeton SPL uniquement: aucune prétention qu'il s'agit d'USDT réel.
-- Litige simplifié: arbitre configuré, fonds bloqués, libération/remboursement déterministe.
-- Partage partiel exclu du MVP malgré sa présence future possible dans le cadrage.
+- Litige avec arbitre; la décision est enregistrée on-chain sans transfert automatique.
+- Arbitrage release/refund/partial; les allocations sont des entiers minimaux dont la somme égale le montant distribuable.
+- Chaque bénéficiaire réclame sa propre allocation une seule fois.
+- Annulation mutuelle uniquement avant financement.
