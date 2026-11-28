@@ -54,7 +54,8 @@ integration("PostgresRepository integration", () => {
     for (const file of [
       "001_initial.sql",
       "002_backend_consolidation.sql",
-      "003_onchain_workflow.sql"
+      "003_onchain_workflow.sql",
+      "004_required_acceptance_signatures.sql"
     ]) {
       const migration = await readFile(
         resolve(process.cwd(), "../../migrations", file),
@@ -79,26 +80,41 @@ integration("PostgresRepository integration", () => {
     expect(first.id).not.toBe(second.id);
     const firstTermsHash = (first as typeof first & { termsHash: string }).termsHash;
 
-    await expect(repository.acceptContract(first.id, buyer, 1, firstTermsHash))
+    await expect(repository.acceptContract(first.id, buyer, 1, firstTermsHash, "buyer-signature"))
       .resolves.toMatchObject({ status: "PENDING_ACCEPTANCE" });
-    await expect(repository.acceptContract(first.id, seller, 1, firstTermsHash))
+    await expect(repository.acceptContract(first.id, seller, 1, firstTermsHash, "seller-signature"))
       .resolves.toMatchObject({ status: "ACCEPTED" });
     await expect(repository.acceptContract(
       second.id,
       "11111111111111111111111111111112",
       1,
-      (second as typeof second & { termsHash: string }).termsHash
+      (second as typeof second & { termsHash: string }).termsHash,
+      "unauthorized-signature"
     ))
       .rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(repository.getContract(second.id))
       .resolves.toMatchObject({ status: "DRAFT" });
+    const { rows } = await pool.query(
+      "SELECT party_wallet, signature FROM acceptances WHERE contract_id = $1 ORDER BY party_wallet",
+      [first.id]
+    );
+    expect(rows).toEqual([
+      { party_wallet: buyer, signature: "buyer-signature" },
+      { party_wallet: seller, signature: "seller-signature" }
+    ]);
+    await expect(pool.query(
+      `INSERT INTO acceptances (
+         contract_id, party_wallet, accepted_version, terms_hash, signature
+       ) VALUES ($1, $2, 1, $3, NULL)`,
+      [second.id, buyer, (second as typeof second & { termsHash: string }).termsHash]
+    )).rejects.toThrow();
   });
 
   it("serializes concurrent duplicate confirmations and rejects signature reuse", async () => {
     const contract = await createContract();
     const termsHash = (contract as typeof contract & { termsHash: string }).termsHash;
-    await repository.acceptContract(contract.id, buyer, 1, termsHash);
-    await repository.acceptContract(contract.id, seller, 1, termsHash);
+    await repository.acceptContract(contract.id, buyer, 1, termsHash, "buyer-signature");
+    await repository.acceptContract(contract.id, seller, 1, termsHash, "seller-signature");
     const signature = `sig-${randomUUID()}`;
     const confirmation = { signature, operation: "deposit" as const };
 
@@ -269,7 +285,11 @@ integration("PostgresRepository integration", () => {
         [contractId, creatorId, buyer, seller, buyer]
       );
 
-      for (const file of ["002_backend_consolidation.sql", "003_onchain_workflow.sql"]) {
+      for (const file of [
+        "002_backend_consolidation.sql",
+        "003_onchain_workflow.sql",
+        "004_required_acceptance_signatures.sql"
+      ]) {
         const migration = await readFile(
           resolve(process.cwd(), "../../migrations", file),
           "utf8"

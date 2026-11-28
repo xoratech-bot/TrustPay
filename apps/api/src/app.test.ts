@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createPrivateKey, randomUUID, sign as signMessage } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { Keypair } from "@solana/web3.js";
@@ -14,8 +14,10 @@ import {
 import type { SignatureVerifier, VerificationExpectation, VerificationResult } from "./solana.js";
 import type { Contract, ContractStatus } from "@trustpay/shared";
 
-const buyer = Keypair.generate().publicKey.toBase58();
-const seller = Keypair.generate().publicKey.toBase58();
+const buyerKeypair = Keypair.generate();
+const sellerKeypair = Keypair.generate();
+const buyer = buyerKeypair.publicKey.toBase58();
+const seller = sellerKeypair.publicKey.toBase58();
 const mint = Keypair.generate().publicKey.toBase58();
 const arbiter = Keypair.generate().publicKey.toBase58();
 const programId = Keypair.generate().publicKey.toBase58();
@@ -26,6 +28,7 @@ class MemoryRepository implements TrustPayRepository {
   contracts = new Map<string, Contract>();
   chains = new Map<string, string>();
   acceptances = new Map<string, Set<string>>();
+  acceptanceSignatures = new Map<string, Map<string, string>>();
   completions = new Set<string>();
   confirmations = new Map<string, TransactionConfirmation & { contractId: string }>();
   disputes = new Map<string, Dispute>();
@@ -73,6 +76,7 @@ class MemoryRepository implements TrustPayRepository {
     this.contracts.set(id, contract);
     this.chains.set(id, chainId);
     this.acceptances.set(id, new Set());
+    this.acceptanceSignatures.set(id, new Map());
     this.evidence.set(id, []);
     this.events.set(id, []);
     return contract;
@@ -111,7 +115,13 @@ class MemoryRepository implements TrustPayRepository {
     this.escrowPdas.set(id, pda);
   }
 
-  async acceptContract(id: string, wallet: string, acceptedVersion: number, termsHash: string) {
+  async acceptContract(
+    id: string,
+    wallet: string,
+    acceptedVersion: number,
+    termsHash: string,
+    signature: string
+  ) {
     const contract = this.party(id, wallet);
     if (acceptedVersion !== contract.version || termsHash !== (contract as Contract & { termsHash?: string }).termsHash) {
       throw new RepositoryError("CONFLICT", "Terms mismatch");
@@ -121,6 +131,7 @@ class MemoryRepository implements TrustPayRepository {
     }
     const accepted = this.acceptances.get(id)!;
     accepted.add(wallet);
+    this.acceptanceSignatures.get(id)!.set(wallet, signature);
     contract.status = accepted.size === 2 ? "ACCEPTED" : "PENDING_ACCEPTANCE";
     return contract;
   }
@@ -434,25 +445,102 @@ describe("TrustPay API", () => {
     };
   }
 
-  async function createAcceptedContract(app: ReturnType<typeof setup>["app"]) {
-    const created = await request(app)
+  function acceptanceSignature(
+    keypair: Keypair,
+    contractId: string,
+    version: number,
+    termsHash: string
+  ) {
+    const privateKey = createPrivateKey({
+      key: Buffer.concat([
+        Buffer.from("302e020100300506032b657004220420", "hex"),
+        Buffer.from(keypair.secretKey.subarray(0, 32))
+      ]),
+      format: "der",
+      type: "pkcs8"
+    });
+    const message = `TrustPay contract acceptance\nContract: ${contractId}\nVersion: ${version}\nTerms: ${termsHash}`;
+    return signMessage(null, Buffer.from(message), privateKey).toString("base64");
+  }
+
+  async function createContract(app: ReturnType<typeof setup>["app"]) {
+    return request(app)
       .post("/api/v1/contracts")
       .set("Authorization", "Bearer seller-token")
       .send(input())
       .expect(201);
+  }
+
+  async function createAcceptedContract(app: ReturnType<typeof setup>["app"]) {
+    const created = await createContract(app);
     await request(app)
       .post(`/api/v1/contracts/${created.body.id}/accept`)
       .set("Authorization", "Bearer buyer-token")
-      .send({ acceptedVersion: 1, termsHash: created.body.termsHash })
+      .send({
+        acceptedVersion: 1,
+        termsHash: created.body.termsHash,
+        signature: acceptanceSignature(
+          buyerKeypair,
+          created.body.id,
+          1,
+          created.body.termsHash
+        )
+      })
       .expect(200);
     const accepted = await request(app)
       .post(`/api/v1/contracts/${created.body.id}/accept`)
       .set("Authorization", "Bearer seller-token")
-      .send({ acceptedVersion: 1, termsHash: created.body.termsHash })
+      .send({
+        acceptedVersion: 1,
+        termsHash: created.body.termsHash,
+        signature: acceptanceSignature(
+          sellerKeypair,
+          created.body.id,
+          1,
+          created.body.termsHash
+        )
+      })
       .expect(200);
     expect(accepted.body.status).toBe("ACCEPTED");
     return created.body;
   }
+
+  it("requires a valid wallet signature for each contract acceptance", async () => {
+    const { app, repository } = setup();
+    const contract = await createContract(app);
+    const path = `/api/v1/contracts/${contract.body.id}/accept`;
+    const payload = {
+      acceptedVersion: 1,
+      termsHash: contract.body.termsHash
+    };
+
+    await request(app)
+      .post(path)
+      .set("Authorization", "Bearer buyer-token")
+      .send(payload)
+      .expect(400);
+
+    await request(app)
+      .post(path)
+      .set("Authorization", "Bearer buyer-token")
+      .send({ ...payload, signature: Buffer.alloc(64).toString("base64") })
+      .expect(401);
+
+    const validSignature = acceptanceSignature(
+      buyerKeypair,
+      contract.body.id,
+      1,
+      contract.body.termsHash
+    );
+    await request(app)
+      .post(path)
+      .set("Authorization", "Bearer buyer-token")
+      .send({ ...payload, signature: validSignature })
+      .expect(200);
+
+    expect(repository.acceptanceSignatures.get(contract.body.id)?.get(buyer))
+      .toBe(validSignature);
+  });
 
   async function fund(app: ReturnType<typeof setup>["app"], id: string) {
     await request(app)

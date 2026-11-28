@@ -59,7 +59,7 @@ const createSchema = z.object({
 const acceptSchema = z.object({
   acceptedVersion: z.number().int().positive(),
   termsHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
-  signature: z.string().min(80).max(100).regex(/^[A-Za-z0-9+/]+={0,2}$/).optional()
+  signature: z.string().min(80).max(100).regex(/^[A-Za-z0-9+/]+={0,2}$/)
 }).strict();
 
 const challengeSchema = z.object({
@@ -462,14 +462,11 @@ export function createApp(options: AppOptions) {
       if (!storedTermsHash || parsed.data.termsHash !== storedTermsHash) {
         throw new RepositoryError("CONFLICT", "L'empreinte des conditions ne correspond pas.");
       }
-      if (
+      if (!verifyWalletSignature(
+        wallet,
+        `TrustPay contract acceptance\nContract: ${current.id}\nVersion: ${current.version}\nTerms: ${storedTermsHash}`,
         parsed.data.signature
-        && !verifyWalletSignature(
-          wallet,
-          `TrustPay contract acceptance\nContract: ${current.id}\nVersion: ${current.version}\nTerms: ${storedTermsHash}`,
-          parsed.data.signature
-        )
-      ) {
+      )) {
         throw new AuthenticationError("INVALID_SIGNATURE", "Signature d'acceptation invalide.");
       }
       const contract = await options.repository.acceptContract(

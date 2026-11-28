@@ -2,118 +2,1084 @@ openapi: 3.0.3
 info:
   title: TrustPay API
   version: 0.1.0
+  description: >
+    Backend API for wallet-authenticated escrow contracts. Transaction
+    confirmation verifies an already submitted Solana transaction; the API
+    never signs or transfers tokens.
 servers:
   - url: http://127.0.0.1:3001
+    description: Local API
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Contracts
+  - name: Disputes
 paths:
   /api/v1/health:
     get:
+      tags: [Health]
+      operationId: getHealth
       responses:
         "200":
-          description: Backend disponible
+          description: API and database are available.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/auth/challenge:
+    post:
+      tags: [Authentication]
+      operationId: createAuthChallenge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChallengeRequest"
+      responses:
+        "201":
+          description: One-time wallet challenge created.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Challenge"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/verify:
+    post:
+      tags: [Authentication]
+      operationId: verifyAuthChallenge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyChallengeRequest"
+      responses:
+        "200":
+          description: Challenge verified and bearer session issued.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: revokeSession
+      security:
+        - BearerAuth: []
+      responses:
+        "204":
+          description: Session revoked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/v1/contracts:
     get:
+      tags: [Contracts]
+      operationId: listContracts
+      security:
+        - BearerAuth: []
       responses:
-        "200": { description: Contrats accessibles }
-        "401": { description: Utilisateur absent }
+        "200":
+          description: Contracts accessible to the authenticated wallet.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Contract"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
-      responses:
-        "201": { description: Contrat créé }
-        "400": { description: Validation échouée }
-  /api/v1/contracts/{contractId}:
-    get:
+      tags: [Contracts]
+      operationId: createContract
+      security:
+        - BearerAuth: []
       parameters:
-        - $ref: "#/components/parameters/ContractId"
-      responses:
-        "200": { description: Contrat }
-        "403": { description: Accès refusé }
-        "404": { description: Contrat absent }
-  /api/v1/contracts/{contractId}/accept:
-    post:
-      parameters: [{ $ref: "#/components/parameters/ContractId" }]
-      responses:
-        "200": { description: Acceptation enregistrée }
-  /api/v1/contracts/{contractId}/funding-intent:
-    post:
-      parameters: [{ $ref: "#/components/parameters/ContractId" }]
-      responses:
-        "200": { description: Paramètres de dépôt }
-  /api/v1/contracts/{contractId}/transactions/confirm:
-    post:
-      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ConfirmTransaction"
+              $ref: "#/components/schemas/CreateContractRequest"
       responses:
-        "200": { description: Transaction confirmée }
-        "202": { description: Transaction en attente }
-        "422": { description: Transaction échouée }
-  /api/v1/contracts/{contractId}/delivery:
-    post:
-      parameters: [{ $ref: "#/components/parameters/ContractId" }]
-      responses:
-        "201": { description: Preuve enregistrée }
-  /api/v1/contracts/{contractId}/confirm-completion:
-    post:
-      parameters: [{ $ref: "#/components/parameters/ContractId" }]
-      responses:
-        "200": { description: Confirmation acheteur enregistrée }
-  /api/v1/contracts/{contractId}/disputes:
+        "201":
+          description: Draft contract created with canonical terms hash.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /api/v1/contracts/{contractId}:
+    parameters:
+      - $ref: "#/components/parameters/ContractId"
     get:
-      parameters: [{ $ref: "#/components/parameters/ContractId" }]
+      tags: [Contracts]
+      operationId: getContract
+      security:
+        - BearerAuth: []
       responses:
-        "200": { description: Dossier de litige }
+        "200":
+          description: Contract, event history, and delivery evidence.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/contracts/{contractId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/ContractId"
     post:
-      parameters: [{ $ref: "#/components/parameters/ContractId" }]
-      responses:
-        "201": { description: Litige ouvert }
-  /api/v1/disputes/{disputeId}/evidence:
-    post:
-      parameters: [{ $ref: "#/components/parameters/DisputeId" }]
-      responses:
-        "201": { description: Preuve enregistrée }
-  /api/v1/disputes/{disputeId}/decision:
-    post:
-      parameters: [{ $ref: "#/components/parameters/DisputeId" }]
+      tags: [Contracts]
+      operationId: acceptContract
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      description: >
+        Requires a cryptographic Ed25519 wallet signature over the exact
+        message `TrustPay contract acceptance\nContract: {contractId}\nVersion:
+        {version}\nTerms: {termsHash}`. The signature is verified against the
+        authenticated wallet and persisted with the versioned acceptance.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Decision"
+              $ref: "#/components/schemas/AcceptContractRequest"
       responses:
-        "200": { description: Décision enregistrée }
-        "403": { description: Arbitre non autorisé }
+        "200":
+          description: Party acceptance recorded; the contract is accepted after both parties sign.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+
+  /api/v1/contracts/{contractId}/funding-intent:
+    parameters:
+      - $ref: "#/components/parameters/ContractId"
+    post:
+      tags: [Contracts]
+      operationId: createFundingIntent
+      security:
+        - BearerAuth: []
+      description: >
+        Returns the expected Devnet program, PDA, token accounts, mint, amount,
+        and required initialize/deposit instructions. It does not submit a
+        transaction or transfer funds.
+      responses:
+        "200":
+          description: Funding transaction parameters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FundingIntent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/contracts/{contractId}/transactions/confirm:
+    parameters:
+      - $ref: "#/components/parameters/ContractId"
+    post:
+      tags: [Contracts]
+      operationId: confirmTransaction
+      security:
+        - BearerAuth: []
+      description: >
+        Verifies a transaction on Solana and atomically records its unique
+        signature. For `decide`, this confirms the arbitrator's on-chain
+        allocation decision without transferring funds. Each beneficiary
+        submits their own `claim` transaction separately.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmTransactionRequest"
+      responses:
+        "200":
+          description: Confirmed transaction and resulting backend contract state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "202":
+          description: Transaction is not yet confirmed; retry using the same signature.
+          headers:
+            Retry-After:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/contracts/{contractId}/delivery:
+    parameters:
+      - $ref: "#/components/parameters/ContractId"
+    post:
+      tags: [Contracts]
+      operationId: submitDeliveryEvidence
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvidenceRequest"
+      responses:
+        "201":
+          description: Delivery evidence recorded; seller must submit the on-chain deliver instruction.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionRequiredContract"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/contracts/{contractId}/confirm-completion:
+    parameters:
+      - $ref: "#/components/parameters/ContractId"
+    post:
+      tags: [Contracts]
+      operationId: confirmCompletion
+      security:
+        - BearerAuth: []
+      description: Records the buyer's backend confirmation and requests a separately signed on-chain `confirm_receipt` transaction.
+      responses:
+        "200":
+          description: Receipt-confirmation instruction required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompletionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/contracts/{contractId}/disputes:
+    parameters:
+      - $ref: "#/components/parameters/ContractId"
+    get:
+      tags: [Disputes]
+      operationId: getContractDispute
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Dispute details and evidence.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisputeDetails"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Disputes]
+      operationId: openDispute
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenDisputeRequest"
+      responses:
+        "201":
+          description: Dispute opened; an on-chain open_dispute instruction is required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionRequiredDispute"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/disputes/{disputeId}/evidence:
+    parameters:
+      - $ref: "#/components/parameters/DisputeId"
+    post:
+      tags: [Disputes]
+      operationId: submitDisputeEvidence
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvidenceRequest"
+      responses:
+        "201":
+          description: Dispute evidence recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evidence"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/disputes/{disputeId}/decision:
+    parameters:
+      - $ref: "#/components/parameters/DisputeId"
+    post:
+      tags: [Disputes]
+      operationId: recordDisputeDecision
+      security:
+        - BearerAuth: []
+      description: >
+        The assigned arbitrator records RELEASE, REFUND, or PARTIAL. A partial
+        allocation uses integer token minor units and must sum to the
+        distributable amount. Recording a decision does not transfer funds;
+        the decision must be confirmed on-chain before individual claims.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisputeDecisionRequest"
+      responses:
+        "200":
+          description: Decision recorded; submit the on-chain decide instruction.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionRequiredDispute"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Persisted wallet session token.
   parameters:
     ContractId:
       name: contractId
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema:
+        type: string
+        format: uuid
     DisputeId:
       name: disputeId
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional persisted idempotency key (8-64 URL-safe characters).
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 64
+        pattern: "^[A-Za-z0-9_-]+$"
+  responses:
+    BadRequest:
+      description: Invalid request or input schema.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: Missing or invalid session, challenge, or wallet signature.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: Authenticated wallet is not authorized for this resource or role.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: Contract or dispute was not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Conflict:
+      description: Invalid state, duplicate operation, or conflicting signature.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    UnprocessableEntity:
+      description: Transaction or idempotency input cannot be accepted.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    TooManyRequests:
+      description: Authentication rate limit exceeded.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    ServiceUnavailable:
+      description: Required database, Solana RPC, or escrow configuration is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
-    ConfirmTransaction:
+    Health:
       type: object
+      required: [status, network, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        network:
+          type: string
+          enum: [devnet]
+        timestamp:
+          type: string
+          format: date-time
+    ChallengeRequest:
+      type: object
+      additionalProperties: false
+      required: [walletAddress]
+      properties:
+        walletAddress:
+          $ref: "#/components/schemas/SolanaAddress"
+    Challenge:
+      type: object
+      required: [nonce, message, expiresAt]
+      properties:
+        nonce:
+          type: string
+          format: uuid
+        message:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    VerifyChallengeRequest:
+      type: object
+      additionalProperties: false
+      required: [walletAddress, nonce, signature]
+      properties:
+        walletAddress:
+          $ref: "#/components/schemas/SolanaAddress"
+        nonce:
+          type: string
+          format: uuid
+        signature:
+          $ref: "#/components/schemas/Ed25519Signature"
+    Session:
+      type: object
+      required: [accessToken, tokenType, expiresAt]
+      properties:
+        accessToken:
+          type: string
+          description: Opaque bearer token; store securely and do not log.
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresAt:
+          type: string
+          format: date-time
+    CreateContractRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - description
+        - amountMinor
+        - tokenMint
+        - dueAt
+        - acceptanceCriteria
+        - buyerWallet
+        - sellerWallet
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        description:
+          type: string
+          minLength: 10
+          maxLength: 5000
+        amountMinor:
+          $ref: "#/components/schemas/PositiveU64String"
+        tokenMint:
+          $ref: "#/components/schemas/SolanaAddress"
+        dueAt:
+          type: string
+          format: date-time
+        acceptanceCriteria:
+          type: string
+          minLength: 10
+          maxLength: 5000
+        buyerWallet:
+          $ref: "#/components/schemas/SolanaAddress"
+        sellerWallet:
+          $ref: "#/components/schemas/SolanaAddress"
+        reviewPeriodSecs:
+          type: integer
+          minimum: 60
+          maximum: 7776000
+          default: 604800
+        disputeTimeoutSecs:
+          type: integer
+          minimum: 60
+          maximum: 7776000
+          default: 604800
+    AcceptContractRequest:
+      type: object
+      additionalProperties: false
+      required: [acceptedVersion, termsHash, signature]
+      properties:
+        acceptedVersion:
+          type: integer
+          minimum: 1
+        termsHash:
+          type: string
+          pattern: "^sha256:[a-f0-9]{64}$"
+        signature:
+          allOf:
+            - $ref: "#/components/schemas/Ed25519Signature"
+          description: Required signature over the canonical contract acceptance message.
+    ConfirmTransactionRequest:
+      type: object
+      additionalProperties: false
       required: [signature, operation]
       properties:
-        signature: { type: string, minLength: 64, maxLength: 128 }
+        signature:
+          type: string
+          minLength: 64
+          maxLength: 96
+          pattern: "^[1-9A-HJ-NP-Za-km-z]+$"
+          description: Base58 Solana transaction signature.
         operation:
           type: string
-          enum: [deposit, release, refund]
-        escrowPda: { type: string }
-    Decision:
+          enum:
+            - initialize
+            - deposit
+            - deliver
+            - confirm_receipt
+            - open_dispute
+            - decide
+            - expire
+            - release
+            - claim
+            - cancel
+            - close_escrow
+        escrowPda:
+          $ref: "#/components/schemas/SolanaAddress"
+    Contract:
       type: object
-      required: [decision]
+      required:
+        - id
+        - creatorId
+        - buyerWallet
+        - sellerWallet
+        - title
+        - description
+        - amountMinor
+        - tokenMint
+        - network
+        - dueAt
+        - acceptanceCriteria
+        - version
+        - status
+        - escrowPda
+        - txSignatures
+        - createdAt
+        - updatedAt
       properties:
-        decision:
+        id:
           type: string
-          enum: [release, refund, partial]
-        sellerMinor: { type: string, pattern: "^[0-9]+$" }
-        buyerMinor: { type: string, pattern: "^[0-9]+$" }
+          format: uuid
+        creatorId:
+          $ref: "#/components/schemas/SolanaAddress"
+        buyerWallet:
+          $ref: "#/components/schemas/SolanaAddress"
+        sellerWallet:
+          $ref: "#/components/schemas/SolanaAddress"
+        title:
+          type: string
+        description:
+          type: string
+        amountMinor:
+          $ref: "#/components/schemas/PositiveU64String"
+        tokenMint:
+          $ref: "#/components/schemas/SolanaAddress"
+        network:
+          type: string
+          enum: [devnet]
+        dueAt:
+          type: string
+          format: date-time
+        acceptanceCriteria:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        status:
+          $ref: "#/components/schemas/ContractStatus"
+        escrowPda:
+          allOf:
+            - $ref: "#/components/schemas/SolanaAddress"
+          nullable: true
+        txSignatures:
+          type: array
+          items:
+            type: string
+        termsHash:
+          type: string
+          nullable: true
+          pattern: "^sha256:[a-f0-9]{64}$"
+        reviewPeriodSecs:
+          type: integer
+        disputeTimeoutSecs:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ContractDetails:
+      allOf:
+        - $ref: "#/components/schemas/Contract"
+        - type: object
+          required: [events, evidence]
+          properties:
+            events:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            evidence:
+              type: array
+              items:
+                $ref: "#/components/schemas/Evidence"
+    ContractStatus:
+      type: string
+      enum:
+        - DRAFT
+        - PENDING_ACCEPTANCE
+        - ACCEPTED
+        - FUNDED
+        - IN_PROGRESS
+        - DELIVERED
+        - DISPUTED
+        - RELEASED
+        - REFUNDED
+        - EXPIRED
+        - CONFIRMED
+        - AWAITING_CLAIMS
+        - PARTIALLY_SETTLED
+        - SETTLED
+        - CANCELLED
+    FundingIntent:
+      type: object
+      required:
+        - network
+        - contractId
+        - contractIdBytes
+        - programId
+        - escrowPda
+        - mint
+        - amountMinor
+        - tokenProgram
+        - associatedTokenProgram
+        - escrowTokenAccount
+        - depositorTokenAccount
+        - payer
+        - depositor
+        - beneficiary
+        - arbitrator
+        - requiredInstructions
+        - note
+      properties:
+        network:
+          type: string
+          enum: [devnet]
+        contractId:
+          type: string
+          format: uuid
+        contractIdBytes:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        programId:
+          $ref: "#/components/schemas/SolanaAddress"
+        escrowPda:
+          $ref: "#/components/schemas/SolanaAddress"
+        mint:
+          $ref: "#/components/schemas/SolanaAddress"
+        amountMinor:
+          $ref: "#/components/schemas/PositiveU64String"
+        tokenProgram:
+          $ref: "#/components/schemas/SolanaAddress"
+        associatedTokenProgram:
+          $ref: "#/components/schemas/SolanaAddress"
+        escrowTokenAccount:
+          $ref: "#/components/schemas/SolanaAddress"
+        depositorTokenAccount:
+          $ref: "#/components/schemas/SolanaAddress"
+        payer:
+          $ref: "#/components/schemas/SolanaAddress"
+        depositor:
+          $ref: "#/components/schemas/SolanaAddress"
+        beneficiary:
+          $ref: "#/components/schemas/SolanaAddress"
+        arbitrator:
+          allOf:
+            - $ref: "#/components/schemas/SolanaAddress"
+          nullable: true
+        requiredInstructions:
+          type: array
+          items:
+            type: string
+            enum: [initialize, deposit]
+        note:
+          type: string
+    ActionRequiredContract:
+      allOf:
+        - $ref: "#/components/schemas/Contract"
+        - type: object
+          required: [onChainActionRequired, requiredInstruction]
+          properties:
+            onChainActionRequired:
+              type: boolean
+              enum: [true]
+            requiredInstruction:
+              type: string
+              enum: [deliver]
+    CompletionResponse:
+      type: object
+      required: [contractId, status, onChainActionRequired, requiredInstruction, nextAction]
+      properties:
+        contractId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/ContractStatus"
+        onChainActionRequired:
+          type: boolean
+          enum: [true]
+        requiredInstruction:
+          type: string
+          enum: [confirm_receipt]
+        nextAction:
+          type: string
+    OpenDisputeRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 5000
+    DisputeDecision:
+      type: string
+      enum: [release, refund, partial]
+    DisputeDecisionRequest:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [decision, buyerAmountMinor, sellerAmountMinor]
+          properties:
+            decision:
+              type: string
+              enum: [partial]
+            buyerAmountMinor:
+              $ref: "#/components/schemas/AllocationU64String"
+            sellerAmountMinor:
+              $ref: "#/components/schemas/AllocationU64String"
+        - type: object
+          additionalProperties: false
+          required: [decision]
+          properties:
+            decision:
+              type: string
+              enum: [release]
+        - type: object
+          additionalProperties: false
+          required: [decision]
+          properties:
+            decision:
+              type: string
+              enum: [refund]
+      description: >
+        For `partial`, both allocations are required and their exact integer
+        sum must equal the distributable escrow amount. For `release` and
+        `refund`, neither allocation field is accepted.
+    Dispute:
+      type: object
+      required:
+        - id
+        - contractId
+        - openedBy
+        - reason
+        - status
+        - assignedArbitrator
+        - decision
+        - decidedAt
+        - buyerAmountMinor
+        - sellerAmountMinor
+      properties:
+        id:
+          type: string
+          format: uuid
+        contractId:
+          type: string
+          format: uuid
+        openedBy:
+          $ref: "#/components/schemas/SolanaAddress"
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [OPEN, DECIDED, EXPIRED]
+        assignedArbitrator:
+          allOf:
+            - $ref: "#/components/schemas/SolanaAddress"
+          nullable: true
+        decision:
+          allOf:
+            - $ref: "#/components/schemas/DisputeDecision"
+          nullable: true
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        buyerAmountMinor:
+          allOf:
+            - $ref: "#/components/schemas/AllocationU64String"
+          nullable: true
+        sellerAmountMinor:
+          allOf:
+            - $ref: "#/components/schemas/AllocationU64String"
+          nullable: true
+    ActionRequiredDispute:
+      allOf:
+        - $ref: "#/components/schemas/Dispute"
+        - type: object
+          required: [onChainActionRequired, requiredInstruction]
+          properties:
+            onChainActionRequired:
+              type: boolean
+              enum: [true]
+            requiredInstruction:
+              type: string
+              enum: [open_dispute, decide]
+            note:
+              type: string
+    DisputeDetails:
+      allOf:
+        - $ref: "#/components/schemas/Dispute"
+        - type: object
+          required: [evidence]
+          properties:
+            evidence:
+              type: array
+              items:
+                $ref: "#/components/schemas/Evidence"
+    EvidenceRequest:
+      type: object
+      additionalProperties: false
+      required: [type, storageReference]
+      properties:
+        type:
+          type: string
+          enum: [url, hash, document]
+        storageReference:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: URL evidence must use https:// or ipfs:// and must not include credentials.
+        contentHash:
+          type: string
+          pattern: "^sha256:[a-fA-F0-9]{64}$"
+    Evidence:
+      type: object
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [url, hash, document]
+        storageReference:
+          type: string
+        contentHash:
+          type: string
+          nullable: true
+    SolanaAddress:
+      type: string
+      minLength: 32
+      maxLength: 44
+      description: Base58-encoded Solana public key.
+      example: So11111111111111111111111111111111111111112
+    Ed25519Signature:
+      type: string
+      format: byte
+      minLength: 88
+      maxLength: 88
+      pattern: "^[A-Za-z0-9+/]{86}==$"
+      description: Base64-encoded 64-byte Ed25519 signature.
+    PositiveU64String:
+      type: string
+      pattern: "^[1-9][0-9]*$"
+      maxLength: 20
+      description: Positive integer token amount in minor units, limited to u64.
+    AllocationU64String:
+      type: string
+      pattern: "^(0|[1-9][0-9]*)$"
+      maxLength: 20
+      description: Non-negative integer token allocation in minor units, limited to u64.
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, requestId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items: {}
+            requestId:
+              type: string

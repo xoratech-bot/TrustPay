@@ -108,7 +108,7 @@ export interface TrustPayRepository {
     wallet: string,
     acceptedVersion: number,
     termsHash: string,
-    signature?: string
+    signature: string
   ): Promise<Contract>;
   addDeliveryEvidence(
     id: string,
@@ -364,7 +364,7 @@ export class PostgresRepository implements TrustPayRepository {
     wallet: string,
     acceptedVersion: number,
     termsHash: string,
-    signature?: string
+    signature: string
   ): Promise<Contract> {
     return this.withTransaction(async client => {
       const contract = await this.lockContract(client, id);
@@ -384,7 +384,7 @@ export class PostgresRepository implements TrustPayRepository {
          )
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (contract_id, party_wallet, accepted_version) DO NOTHING`,
-        [id, wallet, contract.version, termsHash, signature ?? null]
+        [id, wallet, contract.version, termsHash, signature]
       );
       const { rows } = await client.query<{ count: string }>(
         "SELECT COUNT(*)::text AS count FROM acceptances WHERE contract_id = $1 AND accepted_version = $2",
