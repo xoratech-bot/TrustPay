@@ -1,32 +1,49 @@
-# Design Harmony
+# TrustPay Web
 
-Fait ça bien et suis bien les instructions des documents 
+The TrustPay web application is a TanStack Start frontend for the wallet-authenticated TrustPay API.
+English is the default interface language; French is also available.
 
-Je ne veux pas des emojis et respecte les maquettes et surtout les instructions du design 
+## Local development
 
-Fait de tel sorte qu'il y ait la possibilité de choisir un thème sombre ou clair 
-
-
-
-Fait un bon travail
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/88351b77-4c96-4d35-a720-1dcf04c7936b).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Install dependencies and configure the API URL:
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+npm ci
+copy .env.example .env
 npm run dev
 ```
+
+The frontend defaults to `http://127.0.0.1:3001`. Set `VITE_TRUSTPAY_API_URL` in `.env` to the
+API base URL when it runs elsewhere. Configure the API's `CORS_ORIGINS` to include the exact
+frontend origin shown by the Vite development server.
+
+Run the frontend checks with:
+
+```sh
+npm test
+npm run lint
+npm run build
+```
+
+## API and wallet workflow
+
+The Live workspace uses only the routes defined in `../../docs/openapi.yaml`. Phantom signs the
+one-time challenge from `/api/v1/auth/challenge`; the resulting bearer session is kept in memory
+and revoked through `/api/v1/auth/logout`.
+
+Contracts, acceptances, evidence, dispute records, decisions, funding intents, and transaction
+confirmations use the corresponding `/api/v1` routes. Contract amounts are sent as integer strings
+in token minor units. No token decimals, mint metadata, party names, or arbitrator identity are
+invented by the frontend.
+
+## Workflow limitations
+
+The API returns funding parameters and verifies transactions that have already been submitted.
+It does not build, sign, or submit Solana transactions. Therefore initialize/deposit, deliver,
+receipt confirmation, dispute opening, arbitration execution, release, and individual claims still
+require a compatible on-chain transaction flow. The UI distinguishes API records and intents from
+confirmed on-chain state. Each beneficiary must submit and confirm their own `claim` transaction
+through the generic transaction-confirmation route; there is no dedicated claim endpoint.
+
+The older dashboard and contract preview screens still contain fictional sample data and remain
+explicitly labeled as preview/demo screens. Use **Live workspace** for authenticated API records.
