@@ -11,6 +11,7 @@ import type { TransactionOperation } from "./repository.js";
 export const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 export const TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 export const ASSOCIATED_TOKEN_PROGRAM_ID = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+export const OFFICIAL_DEVNET_ESCROW_PROGRAM_ID = "FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW";
 const ESCROW_SEED = Buffer.from("escrow", "utf8");
 const ESCROW_ACCOUNT_DATA_LENGTH = 261;
 const ESCROW_TOKEN_PROGRAM_OFFSET = 168;
@@ -192,7 +193,7 @@ export class DevnetSignatureVerifier implements SignatureVerifier {
     expectation: VerificationExpectation
   ): VerificationResult {
     const failed = (reason: string): VerificationResult => ({ state: "failed", reason });
-    const expectedProgram = "FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW";
+    const expectedProgram = OFFICIAL_DEVNET_ESCROW_PROGRAM_ID;
     if (expectation.programId !== expectedProgram
       || deriveChainContractId(expectation.contract.id) !== expectation.chainContractId
       || deriveEscrowAddress(expectation.programId, expectation.chainContractId) !== expectation.escrowPda) {

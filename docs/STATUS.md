@@ -1,26 +1,23 @@
 # État réel
 
-Dernière mise à jour: 27 novembre 2026.
+Dernière mise à jour: 28 novembre 2026.
 
-## Réalisé
+## Réalisé et vérifié
 
-- Dépôt Git vide audité.
-- Outils Node, Rust, Solana, Anchor et PostgreSQL vérifiés.
-- Structure backend, contrats partagés, OpenAPI et migration PostgreSQL créés.
-- Routes API MVP implémentées.
-- Vérificateur de signature RPC Devnet ajouté.
-- Contrôles IDOR, idempotence et états ajoutés.
-- Programme Anchor minimal créé.
-- Tests API négatifs ajoutés.
-- `npm run build` passe.
-- `npm test` passe: 3 tests API couvrant autorisations, litiges et idempotence.
-- `cargo check -p escrow` passe après correction d'un emprunt mutable.
-- `anchor build` n'a pas pu être terminé dans cette session à cause du gestionnaire local Solana/Agave; la compilation native Rust est validée.
+- Backend PostgreSQL transactionnel consolidé, migrations 002-004 incluses.
+- Authentification wallet par challenge Ed25519, sessions persistées et acceptations signées.
+- Vérificateur Solana basé sur `@solana/web3.js`, PDA/ATA, instructions Anchor, signataires, soldes SPL et état on-chain.
+- Arbitrage à deux étapes, allocations partielles, réclamations individuelles et annulation mutuelle.
+- Programme Anchor compilé en SBF. Les tests Rust/Anchor couvrent 11 flux critiques.
+- PostgreSQL local : 34 tests API/passent avec la base de test.
+- Programme installé sur Solana Devnet :
+  - Program ID : `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`
+  - Autorité : `3ggQ9B2egfgvMuu4mDg7opYeVc91sjSYfDRxyrabC17B`
+  - ELF déployé vérifié égal à l’artefact local par taille et SHA-256.
 
-## À prouver
+## À valider avant démonstration
 
-- Compilation Anchor SBF avec Platform Tools locale.
-- Déploiement Devnet avec programme ID réel.
-- Persistance PostgreSQL.
-- Construction et signature complète de la transaction SPL côté frontend.
-- Démonstration répétée de dépôt/libération/remboursement.
+- Parcours financier complet sur un validateur ou un RPC Devnet, avec des comptes et des mints de démonstration.
+- Signature de transaction exacte de l’opération de déploiement si elle doit être publiée.
+- Mise en évidence finale du frontend ou du script constructeurs pour les transactions SPL.
+- Révision de déploiement multi-instance du rate limiter si l’API devient publique.

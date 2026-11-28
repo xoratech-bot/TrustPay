@@ -86,10 +86,12 @@ absent.
 - Les références de preuve ne valident pas la conformité matérielle d'un livrable.
 - Une décision d'arbitre enregistrée dans l'API n'est pas une décision exécutée
   avant la signature `decide` confirmée sur Devnet.
-- Le vérificateur API n'a pas encore réussi une validation contre un validateur
-  Solana réel; les tests RPC sont simulés.
+- Les tests backend utilisent des réponses RPC simulées. La vérification contre
+  le validateur Devnet réel reste à exécuter avec une transaction de démonstration
+  autorisée.
 - Le rate limiter utilise le stockage mémoire du processus; en déploiement
   multi-instance, un store partagé doit être configuré avant de compter sur les
   limites comme contrôle global.
-- La compilation SBF et l'exécution des tests Anchor doivent réussir sur un ELF
-  fraîchement construit avant toute déclaration de préparation Devnet.
+- La compilation SBF et les 11 tests Rust/Anchor ont réussi localement. L'ELF
+  déployé correspond exactement à l'artefact vérifié. Toute modification Rust
+  ultérieure nécessite une nouvelle compilation, vérification et déploiement.
