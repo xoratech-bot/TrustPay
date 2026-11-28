@@ -1,13 +1,11 @@
-# Encodage du `contract_id` et seeds du PDA
+# Contract ID Encoding and Escrow PDA Seeds
 
-Convention du PDA. Le helper `deriveChainContractId` puis
-`deriveEscrowAddress` dans `apps/api/src/solana.ts` produit la même adresse.
-Le vérificateur API décode désormais le compte de 261 octets et les statuts du
-programme courant. Le détail ABI est dans `INTERFACE.md`; valider l'IDL et le
-programme SBF construit avant l'intégration Devnet.
+This document defines the PDA derivation shared by the API, client, and
+Anchor program. The helpers `deriveChainContractId` and
+`deriveEscrowAddress` in `apps/api/src/solana.ts` implement this convention.
 
-L'encodage n'est pas `SHA-256("trustpay:contract:" + uuid)`. Aucun préfixe
-n'est ajouté.
+The hash input is **not** `SHA-256("trustpay:contract:" + uuid)`. No prefix is
+added.
 
 ## Seeds
 
@@ -15,29 +13,28 @@ n'est ajouté.
 ["escrow", contract_id_32]
 ```
 
-- `escrow` est le texte ASCII de 6 octets, sans préfixe de longueur.
-- `contract_id_32` fait exactement 32 octets.
-- Le mint, les wallets et le bump ne font pas partie des seeds.
-- Le bump stocké est le bump canonique retourné par `findProgramAddress`.
+- `escrow` is the six-byte ASCII seed.
+- `contract_id_32` is exactly 32 bytes.
+- The mint, wallets, and bump are not seeds.
+- Store the canonical bump returned by `findProgramAddress`.
 
-Adresse du programme Devnet déclarée :
+Devnet program ID:
 
 ```text
 FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW
 ```
 
-## Encodage `sha256-utf8-v1`
+## `sha256-utf8-v1` encoding
 
 ```text
-contract_id_32 = SHA-256( UTF-8( contract_id_api ) )
+contract_id_32 = SHA-256(UTF-8(contract_id_api))
 ```
 
-`contract_id_api` est l'identifiant texte du contrat, exactement tel qu'il est
-stocké par l'API. Pour un UUID, cela veut dire 36 caractères, minuscules, avec
-les tirets. Ne pas retirer les tirets, ne pas passer en majuscules, ne pas
-ajouter le mint ou un préfixe.
+`contract_id_api` is the exact contract ID string stored by the API. For a
+UUID, it is the 36-character lowercase representation with hyphens. Do not
+remove hyphens, change case, append the mint, or add a prefix.
 
-Vecteur de test :
+Test vector:
 
 ```text
 contract_id_api = 11111111-1111-4111-8111-111111111111
@@ -46,21 +43,21 @@ pda             = aMzeFug91Bmydwzhh6h7QcL2bhTVzmmj9Ki2s5N7XN7
 bump            = 255
 ```
 
-## TypeScript
+## TypeScript example
 
 ```ts
-import { createHash } from "crypto";
+import { createHash } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
 
-export const ESCROW_PROGRAM_ID = new PublicKey(
+const ESCROW_PROGRAM_ID = new PublicKey(
   "FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW"
 );
 
-export function contractIdSeed(contractId: string): Buffer {
-  return createHash("sha256").update(Buffer.from(contractId, "utf8")).digest();
+function contractIdSeed(contractId: string): Buffer {
+  return createHash("sha256").update(contractId, "utf8").digest();
 }
 
-export function deriveEscrowAddress(contractId: string): PublicKey {
+function deriveEscrowAddress(contractId: string): PublicKey {
   return PublicKey.findProgramAddressSync(
     [Buffer.from("escrow"), contractIdSeed(contractId)],
     ESCROW_PROGRAM_ID
@@ -68,5 +65,5 @@ export function deriveEscrowAddress(contractId: string): PublicKey {
 }
 ```
 
-Le coffre des jetons est l'ATA de ce PDA pour le mint enregistré et le token
-program enregistré à l'initialisation.
+The token vault is the associated token account of this PDA for the mint and
+token program recorded during escrow initialization.

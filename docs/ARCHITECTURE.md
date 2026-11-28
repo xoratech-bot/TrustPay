@@ -1,25 +1,86 @@
 # Architecture
 
-## Composants
+TrustPay is designed as digital trust infrastructure for agreements that need
+clear terms, traceable milestones, and programmable settlement. The current
+MVP demonstrates one agreement and escrow workflow on Solana Devnet; it is not
+a general-purpose commercial or legal platform.
 
-- Frontend séparé : consommation de l'API et signature des transactions.
-- API : comptes de démonstration par wallet, contrats, autorisation par ressource, preuves et vérification RPC.
-- Solana : source de vérité des fonds et des états du programme escrow.
-- PostgreSQL : modèle durable prévu pour les métadonnées, confirmations et audit.
-- OpenAPI et types partagés : contrat d'intégration commun.
+## Components
 
-## Flux financier
+- **Client / wallet integration boundary:** A client interacts with the API
+  and users' wallets sign messages and Solana transactions. This repository
+  does not include a production frontend, and the API never receives wallet
+  private keys.
+- **Node.js API:** Express and TypeScript provide wallet authentication,
+  contract workflows, evidence references, arbitration records, and strict
+  transaction verification.
+- **PostgreSQL:** Stores agreements, acceptances, sessions, transaction
+  confirmations, disputes, allocations, idempotency records, and audit events.
+- **Solana Anchor program:** Owns escrow state and SPL token vaults. It enforces
+  signer, PDA, mint, amount, deadline, and state-transition constraints
+  independently of backend checks.
+- **Shared TypeScript package and OpenAPI:** Describe selected data contracts
+  and REST endpoints. The API integration guide documents implementation
+  details where the shared types are not yet comprehensive.
 
-1. Création en `DRAFT`.
-2. Acceptations cryptographiques de la version exacte et du même `termsHash`; passage à `ACCEPTED`.
-3. Les transactions `initialize` puis `deposit` sont construites et signées côté wallet acheteur.
-4. Le backend vérifie auprès de Devnet la signature, les comptes, le PDA, l'instruction, les montants et l'état final.
-5. Après confirmation, l'état passe à `FUNDED`.
-6. Livraison confirmée : `DELIVERED`; réception acheteur : `CONFIRMED`.
-7. Une libération normale transfère la totalité au vendeur.
-8. Un litige passe à `DISPUTED`; l'arbitre utilise `decide` pour enregistrer `release`, `refund` ou `partial` sans transfert.
-9. Chaque bénéficiaire utilise `claim` pour réclamer uniquement son allocation une fois.
+## Transaction and trust boundaries
 
-## Responsabilité des fonds
+1. A party creates a draft digital agreement through the API.
+2. Both parties sign acceptance messages over the same version and canonical
+   `termsHash`. The API verifies signatures and persists acceptances.
+3. The buyer requests a funding intent. The API returns deterministic account
+   addresses and parameters; it does not sign or submit the transaction.
+4. The buyer's wallet submits `initialize` and `deposit` transactions.
+5. The API independently checks the Devnet cluster, transaction status,
+   expected Anchor instruction and accounts, required signers, amounts, SPL
+   balance changes, and resulting escrow account state before updating its
+   records.
+6. The seller submits `deliver`; the buyer may submit `confirm_receipt`.
+   Normal release is enabled only after receipt confirmation.
+7. A party may open a dispute. The arbitrator's `decide` instruction records
+   `release`, `refund`, or `partial` allocations on-chain without transferring
+   tokens.
+8. Each beneficiary submits a separate `claim` transaction for their own
+   allocation. The program prevents unauthorized and repeated claims.
 
-Le backend ne possède jamais les clés privées. Le programme Anchor détient les fonds dans un vault SPL associé au PDA escrow. Les instructions vérifient les signers, les PDA, le mint, les montants et les transitions d'état.
+Backend verification is an additional consistency check, not a substitute for
+on-chain security. The Anchor program remains responsible for protecting the
+vault even if the API is unavailable or behaves incorrectly.
+
+## Arbitration and settlement
+
+The escrow amount and allocations are integer values in the token's smallest
+units. A partial allocation is valid only when both beneficiaries receive a
+positive amount and the sum equals the escrow amount exactly.
+
+- `release`: all distributable funds are allocated to the seller.
+- `refund`: all distributable funds are allocated to the buyer.
+- `partial`: the arbitrator assigns an exact amount to each party.
+
+The decision instruction only records the allocation. Each beneficiary claims
+their own share later. Unclaimed funds remain in the escrow vault; the current
+program does not automatically reassign them after a second claim deadline.
+
+## Solana interface
+
+- Network: Solana Devnet.
+- Program ID: `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`.
+- Escrow PDA seeds: `b"escrow"` and the 32-byte SHA-256 digest of the API
+  contract ID's UTF-8 bytes.
+- The vault is the escrow PDA's associated token account for the recorded mint
+  and token program.
+- The program uses Anchor `anchor-lang` / `anchor-spl` and SPL
+  `TransferChecked` through `TokenInterface`.
+
+See the [program interface reference](../programs/escrow/INTERFACE.md) and
+[contract ID derivation guide](../programs/escrow/CONTRACT_ID.md).
+
+## Deployment and verification status
+
+The deployed Devnet program was queried successfully. Its on-chain program
+data was downloaded and compared with the locally built artifact; both were
+348,608 bytes with SHA-256
+`1355379a670a9497e496278ad6719294d22fa663dd9830e4acec9cb4baeace1c`.
+This verifies the deployed artifact matches that local build. It does **not**
+verify a complete financial workflow on Devnet. See [Project Status](STATUS.md)
+for test evidence and remaining validation.

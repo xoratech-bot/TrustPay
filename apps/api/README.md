@@ -1,97 +1,126 @@
 # TrustPay API
 
-Backend REST Node.js/TypeScript pour le MVP TrustPay. Les métadonnées sont persistées dans PostgreSQL; les fonds et les transitions escrow sont validés sur Solana Devnet. Le serveur ne reçoit ni ne conserve de clé privée.
+The TrustPay API is a Node.js/TypeScript REST service. PostgreSQL stores
+agreement and workflow metadata; the Anchor program protects escrow funds and
+on-chain state. The API does not receive or store user private keys and never
+signs or transfers tokens on a user's behalf.
 
-## Démarrage local
+## Local setup
+
+From the repository root:
 
 ```bash
+npm ci
 cp apps/api/.env.example apps/api/.env
 ```
 
-Créez un rôle et une base PostgreSQL dédiés hors production, puis définissez `DATABASE_URL` dans `apps/api/.env`. Le rôle de migration doit pouvoir créer les tables et l'extension `pgcrypto` dans `public`. En production, appliquez les migrations avec un rôle de déploiement séparé et retirez ces droits au compte runtime.
+Create a local PostgreSQL database and update `DATABASE_URL` in
+`apps/api/.env`. The migration role needs permission to create project tables
+and the `pgcrypto` extension in the `public` schema.
 
 ```bash
-npm install
 npm run migrate --workspace @trustpay/api
 npm run dev:api
 curl http://127.0.0.1:3001/api/v1/health
 ```
 
-Le backend refuse de démarrer sans `DATABASE_URL`. Les migrations sont explicites, sérialisées par verrou advisory PostgreSQL et enregistrées dans `schema_migrations`; elles ne s'exécutent pas silencieusement au démarrage.
+The API refuses to start without `DATABASE_URL`. Migrations are explicit,
+serialized with a PostgreSQL advisory lock, and recorded in
+`schema_migrations`; the application does not silently migrate the database
+at startup.
 
 ## Configuration
 
-Variables dans `apps/api/.env.example`:
+See [`apps/api/.env.example`](.env.example). Important variables include:
 
-- `DATABASE_URL`, `DATABASE_SSL`, `DB_POOL_MAX`
-- `SOLANA_RPC_URL` (Devnet), `SOLANA_ESCROW_PROGRAM_ID`, `SOLANA_ARBITER_WALLET`
-- `AUTH_DOMAIN`, `CORS_ORIGINS`, `HOST`, `PORT`, `LOG_LEVEL`
+- `DATABASE_URL`, `DATABASE_SSL`, and `DB_POOL_MAX`
+- `SOLANA_RPC_URL` (Devnet by default)
+- `SOLANA_ESCROW_PROGRAM_ID` (the deployed TrustPay program ID)
+- `SOLANA_ARBITER_WALLET` (the arbitrator's public key)
+- `AUTH_DOMAIN`, `CORS_ORIGINS`, `HOST`, `PORT`, and `LOG_LEVEL`
 
-La couche Solana vérifie l'empreinte réseau Devnet avant de confirmer un mint ou une signature. La transaction doit contenir l'instruction Anchor attendue, les comptes/PDA et wallets attendus, les changements exacts de soldes SPL, et l'état final du compte escrow.
+The verifier checks the Devnet genesis hash and the expected instruction,
+accounts, PDA, required signers, SPL balance changes, and final escrow account
+state. The backend remains a verifier and metadata service, not a custodian.
 
-## Authentification wallet
+## Wallet authentication
 
-1. `POST /api/v1/auth/challenge` avec `{ "walletAddress": "<base58>" }`.
-2. Le wallet signe le champ `message` tel quel en UTF-8.
-3. `POST /api/v1/auth/verify` avec `walletAddress`, `nonce` et `signature` encodée en Base64.
-4. Envoyez `Authorization: Bearer <accessToken>` aux routes privées.
-5. `POST /api/v1/auth/logout` révoque la session.
+1. Call `POST /api/v1/auth/challenge` with `{ "walletAddress": "<base58>" }`.
+2. Sign the returned `message` exactly as UTF-8 bytes with the wallet.
+3. Call `POST /api/v1/auth/verify` with `walletAddress`, `nonce`, and the
+   Base64-encoded signature.
+4. Send `Authorization: Bearer <accessToken>` to protected endpoints.
+5. Call `POST /api/v1/auth/logout` to revoke the session.
 
-Les challenges expirent en cinq minutes et ne sont consommables qu'une fois. Les sessions opaques ont une durée de douze heures; seule leur empreinte SHA-256 est stockée en base. Les routes d'authentification sont limitées en débit.
+Challenges expire after five minutes and can be consumed once. Opaque sessions
+last twelve hours; only the SHA-256 token hash is stored in PostgreSQL.
+Authentication endpoints are rate-limited.
 
-## Parcours Devnet
+## Workflow
 
-1. Le vendeur ou l'acheteur crée un contrat; le créateur doit être une des deux parties.
-2. Acheteur et vendeur acceptent la même version.
-3. L'acheteur obtient `funding-intent`, puis construit et signe `initialize` et `deposit`. Le backend fournit les PDA/ATA déterministes; le frontend conserve la responsabilité de signer.
-4. `transactions/confirm` est appelé avec `initialize`, puis `deposit`; l'API ne passe à `FUNDED` qu'après vérification de l'état escrow et du transfert exact.
-5. Le vendeur ajoute une preuve de livraison, signe `deliver`, puis fait confirmer cette transaction.
-6. L'acheteur confirme la réception avec `confirm_receipt`. En l'absence de litige, une partie autorisée soumet `release` et le vendeur reçoit la totalité.
-7. En litige, les parties confirment `open_dispute`. L'arbitre enregistre `release`, `refund` ou `partial`, avec deux allocations exactes pour `partial`, puis signe `decide`. Cette étape n'effectue aucun transfert; chaque bénéficiaire réclame ensuite uniquement sa propre part avec `claim`.
-8. L'annulation mutuelle `cancel` n'est possible qu'avant financement et requiert les deux signatures. Les délais Anchor peuvent produire une allocation à réclamer avec `expire`.
+1. An authorized party creates an agreement; the creator must be one of its
+   buyer or seller wallets.
+2. Both parties sign acceptance of the same version and canonical terms hash.
+3. The buyer requests `funding-intent`. The API returns deterministic PDA/ATA
+   addresses and parameters; the buyer's wallet constructs and signs
+   `initialize` and `deposit`.
+4. Submit each transaction signature to `transactions/confirm`. The API
+   verifies the transaction and resulting on-chain state before persisting a
+   financial state transition.
+5. The seller records delivery evidence and submits `deliver`. The buyer may
+   submit `confirm_receipt`; normal release is available only after this step.
+6. Either party may open a dispute. The assigned arbitrator records `release`,
+   `refund`, or `partial` on-chain with `decide`. This records allocations but
+   does not transfer tokens.
+7. Each beneficiary submits a separate `claim` transaction for their own
+   allocation.
+8. Before funding, `cancel` requires both parties' signatures. After funding,
+   cancellation is unavailable; the refund decision/expiry paths apply.
 
-Les opérations acceptées par la route de confirmation sont `initialize`,
-`deposit`, `deliver`, `confirm_receipt`, `open_dispute`, `decide`, `expire`,
-`release`, `claim`, `cancel` et `close_escrow`. Chaque signature est réservée
-à une seule opération. Voir [INTEGRATION.md](./INTEGRATION.md) pour les comptes,
-statuts et transitions détaillés.
+Partial allocations use integer token minor units. Both parties must receive
+a positive amount and the sum must equal the escrow amount exactly.
 
-## Routes exposées
+The transaction-confirmation endpoint accepts `initialize`, `deposit`,
+`deliver`, `confirm_receipt`, `open_dispute`, `decide`, `expire`, `release`,
+`claim`, `cancel`, and `close_escrow`. Each transaction signature can only be
+associated with one operation. For detailed payloads, transitions, and account
+order, see the [API/Anchor integration reference](INTEGRATION.md).
 
-Les routes produit existantes sont sous `/api/v1`: santé, authentification,
-contrats, intention et confirmation de transaction, livraison, réception,
-litiges, preuves et décision d'arbitre. OpenAPI et les types partagés restent
-à synchroniser séparément.
+## API contract
 
-`GET /api/v1/contracts/{contractId}` retourne le contrat avec son historique d'événements et ses preuves. Les réponses financières restent conditionnées à la vérification Devnet. `202` signifie pending; `503` RPC/DB indisponible; `422` transaction incorrecte; `409` transition métier impossible.
+The implemented routes are documented in
+[`docs/openapi.yaml`](../../docs/openapi.yaml). OpenAPI is in English and
+covers the current routes, request schemas, response schemas, status codes,
+and Bearer authentication. Some shared TypeScript types remain less detailed
+than the REST payloads; do not treat them as a complete substitute for
+OpenAPI.
 
-La correspondance de travail des payloads, statuts et comptes Anchor est décrite dans [INTEGRATION.md](./INTEGRATION.md). Elle reste provisoire et ne remplace pas les contrats partagés.
+`GET /api/v1/contracts/{contractId}` returns contract details, event history,
+and evidence. A `202` response means transaction confirmation is pending;
+`503` indicates a required RPC or database service is unavailable; `422`
+indicates an invalid transaction; and `409` indicates a conflicting or
+invalid workflow state.
 
 ## Tests
 
 ```bash
-npm test --workspace apps/api
-TEST_DATABASE_URL='postgresql:///trustpay_test?host=/var/run/postgresql' npm test --workspace apps/api
+npm test --workspace @trustpay/api
+TEST_DATABASE_URL='postgresql:///trustpay_test?host=/var/run/postgresql' npm test --workspace @trustpay/api
 npm run build
 ```
 
-Les tests couvrent l'authentification, les autorisations, les transactions RPC
-simulées, l'idempotence, les transitions PostgreSQL, la concurrence, le rollback,
-les contraintes, les allocations et la mise à niveau depuis la migration
-historique 001. Les tests PostgreSQL sont ignorés si `TEST_DATABASE_URL` est
-absent.
+The API tests cover wallet authentication, authorization, simulated RPC
+verification, idempotency, PostgreSQL transitions, concurrency, rollback,
+constraints, allocations, and upgrades from the historical migration 001.
+PostgreSQL integration tests are skipped if `TEST_DATABASE_URL` is unset.
 
-## Limites
+## Implementation status and limits
 
-- Les références de preuve ne valident pas la conformité matérielle d'un livrable.
-- Une décision d'arbitre enregistrée dans l'API n'est pas une décision exécutée
-  avant la signature `decide` confirmée sur Devnet.
-- Les tests backend utilisent des réponses RPC simulées. La vérification contre
-  le validateur Devnet réel reste à exécuter avec une transaction de démonstration
-  autorisée.
-- Le rate limiter utilise le stockage mémoire du processus; en déploiement
-  multi-instance, un store partagé doit être configuré avant de compter sur les
-  limites comme contrôle global.
-- La compilation SBF et les 11 tests Rust/Anchor ont réussi localement. L'ELF
-  déployé correspond exactement à l'artefact vérifié. Toute modification Rust
-  ultérieure nécessite une nouvelle compilation, vérification et déploiement.
+- The API and Anchor program are configured for Solana Devnet; the deployed
+  program is documented in the root [README](../../README.md).
+- Backend RPC verification tests use simulated responses. A complete
+  transaction flow against live Devnet has not yet been verified.
+- The API does not build, sign, or submit users' final transactions.
+- Evidence references do not independently prove that work was performed.
+- Rate limiting uses process-local memory; use shared storage before relying
+  on global limits across multiple server instances.
