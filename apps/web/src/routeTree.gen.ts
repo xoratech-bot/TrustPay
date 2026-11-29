@@ -17,6 +17,7 @@ import { Route as AppHistoriqueRouteImport } from './routes/_app.historique'
 import { Route as AppParametresRouteImport } from './routes/_app.parametres'
 import { Route as AppTableauDeBordRouteImport } from './routes/_app.tableau-de-bord'
 import { Route as AppWalletRouteImport } from './routes/_app.wallet'
+import { Route as AppWorkspaceRouteImport } from './routes/_app.workspace'
 import { Route as AppContratsIndexRouteImport } from './routes/_app.contrats.index'
 import { Route as AppContratsContractIdRouteImport } from './routes/_app.contrats.$contractId'
 import { Route as AppContratsNouveauRouteImport } from './routes/_app.contrats.nouveau'
@@ -62,6 +63,11 @@ const AppWalletRoute = AppWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWorkspaceRoute = AppWorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppContratsIndexRoute = AppContratsIndexRouteImport.update({
   id: '/contrats/',
   path: '/contrats/',
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/parametres': typeof AppParametresRoute
   '/tableau-de-bord': typeof AppTableauDeBordRoute
   '/wallet': typeof AppWalletRoute
+  '/workspace': typeof AppWorkspaceRoute
   '/contrats/$contractId': typeof AppContratsContractIdRoute
   '/contrats/nouveau': typeof AppContratsNouveauRoute
   '/litiges/$disputeId': typeof AppLitigesDisputeIdRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/parametres': typeof AppParametresRoute
   '/tableau-de-bord': typeof AppTableauDeBordRoute
   '/wallet': typeof AppWalletRoute
+  '/workspace': typeof AppWorkspaceRoute
   '/contrats/$contractId': typeof AppContratsContractIdRoute
   '/contrats/nouveau': typeof AppContratsNouveauRoute
   '/litiges/$disputeId': typeof AppLitigesDisputeIdRoute
@@ -126,6 +134,7 @@ export interface FileRoutesById {
   '/_app/parametres': typeof AppParametresRoute
   '/_app/tableau-de-bord': typeof AppTableauDeBordRoute
   '/_app/wallet': typeof AppWalletRoute
+  '/_app/workspace': typeof AppWorkspaceRoute
   '/_app/contrats/$contractId': typeof AppContratsContractIdRoute
   '/_app/contrats/nouveau': typeof AppContratsNouveauRoute
   '/_app/litiges/$disputeId': typeof AppLitigesDisputeIdRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/tableau-de-bord'
     | '/wallet'
+    | '/workspace'
     | '/contrats/$contractId'
     | '/contrats/nouveau'
     | '/litiges/$disputeId'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/tableau-de-bord'
     | '/wallet'
+    | '/workspace'
     | '/contrats/$contractId'
     | '/contrats/nouveau'
     | '/litiges/$disputeId'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/_app/parametres'
     | '/_app/tableau-de-bord'
     | '/_app/wallet'
+    | '/_app/workspace'
     | '/_app/contrats/$contractId'
     | '/_app/contrats/nouveau'
     | '/_app/litiges/$disputeId'
@@ -242,6 +254,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWalletRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/workspace': {
+      id: '/_app/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof AppWorkspaceRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/contrats/': {
       id: '/_app/contrats/'
       path: '/contrats'
@@ -286,6 +305,7 @@ interface AppRouteChildren {
   AppParametresRoute: typeof AppParametresRoute
   AppTableauDeBordRoute: typeof AppTableauDeBordRoute
   AppWalletRoute: typeof AppWalletRoute
+  AppWorkspaceRoute: typeof AppWorkspaceRoute
   AppContratsContractIdRoute: typeof AppContratsContractIdRoute
   AppContratsNouveauRoute: typeof AppContratsNouveauRoute
   AppLitigesDisputeIdRoute: typeof AppLitigesDisputeIdRoute
@@ -299,6 +319,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppParametresRoute: AppParametresRoute,
   AppTableauDeBordRoute: AppTableauDeBordRoute,
   AppWalletRoute: AppWalletRoute,
+  AppWorkspaceRoute: AppWorkspaceRoute,
   AppContratsContractIdRoute: AppContratsContractIdRoute,
   AppContratsNouveauRoute: AppContratsNouveauRoute,
   AppLitigesDisputeIdRoute: AppLitigesDisputeIdRoute,
