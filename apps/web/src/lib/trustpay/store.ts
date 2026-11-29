@@ -7,7 +7,14 @@ import { useSyncExternalStore } from "react";
 import { t } from "@/lib/i18n";
 import { ME, SEED_CONTRACTS } from "./mock-data";
 import { allowedActions, hasAccepted, nextStatus, type ContractAction } from "./rules";
-import type { AuditEvent, Contract, DisputeOutcome, Evidence, Perspective, PartyRole } from "./types";
+import type {
+  AuditEvent,
+  Contract,
+  DisputeOutcome,
+  Evidence,
+  Perspective,
+  PartyRole,
+} from "./types";
 
 /** v2: seed copy is English. Older cached French demo data is ignored. */
 const STORAGE_KEY = "trustpay-demo-contracts-v2";
@@ -46,7 +53,11 @@ const subscribe = (l: () => void) => {
 const serverSnapshot = SEED_CONTRACTS;
 
 export function useContracts(): Contract[] {
-  return useSyncExternalStore(subscribe, () => contracts, () => serverSnapshot);
+  return useSyncExternalStore(
+    subscribe,
+    () => contracts,
+    () => serverSnapshot,
+  );
 }
 
 export function useContract(id: string): Contract | undefined {
@@ -63,7 +74,12 @@ function update(id: string, fn: (c: Contract) => Contract) {
   emit();
 }
 
-function event(actor: string, action: AuditEvent["action"], label: string, detail?: string): AuditEvent {
+function event(
+  actor: string,
+  action: AuditEvent["action"],
+  label: string,
+  detail?: string,
+): AuditEvent {
   return { id: rid(), actor, action, label, timestamp: nowIso(), ...(detail ? { detail } : {}) };
 }
 
@@ -74,7 +90,12 @@ function partyName(c: Contract, who: Perspective) {
 
 function guard(c: Contract, who: Perspective, action: ContractAction) {
   if (!allowedActions(c, who).includes(action)) {
-    throw new Error(t("This action is not allowed for this status or role.", "Action non autorisée pour ce statut ou ce rôle."));
+    throw new Error(
+      t(
+        "This action is not allowed for this status or role.",
+        "Action non autorisée pour ce statut ou ce rôle.",
+      ),
+    );
   }
 }
 
@@ -82,7 +103,12 @@ function guard(c: Contract, who: Perspective, action: ContractAction) {
 const wait = (ms = 700) => new Promise((r) => setTimeout(r, ms));
 
 export const demoApi = {
-  async act(id: string, who: Perspective, action: ContractAction, payload?: { note?: string; reason?: string }) {
+  async act(
+    id: string,
+    who: Perspective,
+    action: ContractAction,
+    payload?: { note?: string; reason?: string },
+  ) {
     await wait();
     const c = contracts.find((x) => x.id === id);
     if (!c) throw new Error(t("Contract not found.", "Contrat introuvable."));
@@ -92,24 +118,61 @@ export const demoApi = {
       const next: Contract = { ...cur, updatedAt: nowIso() };
       switch (action) {
         case "SEND_FOR_ACCEPTANCE": {
-          const creatorWallet = cur.creatorRole === "buyer" ? cur.buyer.walletAddress : cur.seller.walletAddress;
+          const creatorWallet =
+            cur.creatorRole === "buyer" ? cur.buyer.walletAddress : cur.seller.walletAddress;
           next.acceptances = [
             ...cur.acceptances,
-            { partyWallet: creatorWallet, acceptedVersion: cur.version, reference: fakeHash(), acceptedAt: nowIso() },
+            {
+              partyWallet: creatorWallet,
+              acceptedVersion: cur.version,
+              reference: fakeHash(),
+              acceptedAt: nowIso(),
+            },
           ];
           next.status = nextStatus(cur, action);
-          next.events = [...cur.events, event(actor, "SENT", t("Sent for acceptance", "Envoyé pour acceptation"), `${t("version", "version")} ${cur.version}`)];
+          next.events = [
+            ...cur.events,
+            event(
+              actor,
+              "SENT",
+              t("Sent for acceptance", "Envoyé pour acceptation"),
+              `${t("version", "version")} ${cur.version}`,
+            ),
+          ];
           break;
         }
         case "ACCEPT": {
           const wallet = who === "buyer" ? cur.buyer.walletAddress : cur.seller.walletAddress;
           const ref = cur.acceptances[0]?.reference ?? fakeHash();
-          next.acceptances = [...cur.acceptances, { partyWallet: wallet, acceptedVersion: cur.version, reference: ref, acceptedAt: nowIso() }];
-          const both = hasAccepted(next, cur.buyer.walletAddress) && hasAccepted(next, cur.seller.walletAddress);
+          next.acceptances = [
+            ...cur.acceptances,
+            {
+              partyWallet: wallet,
+              acceptedVersion: cur.version,
+              reference: ref,
+              acceptedAt: nowIso(),
+            },
+          ];
+          const both =
+            hasAccepted(next, cur.buyer.walletAddress) &&
+            hasAccepted(next, cur.seller.walletAddress);
           next.status = nextStatus(cur, action, both);
           next.events = [
             ...cur.events,
-            event(actor, "ACCEPTED", both ? t(`Version ${cur.version} accepted by both parties`, `Version ${cur.version} acceptée par les deux parties`) : t(`Version ${cur.version} accepted by ${actor}`, `Version ${cur.version} acceptée par ${actor}`), `${t("fingerprint", "empreinte")} ${ref}`),
+            event(
+              actor,
+              "ACCEPTED",
+              both
+                ? t(
+                    `Version ${cur.version} accepted by both parties`,
+                    `Version ${cur.version} acceptée par les deux parties`,
+                  )
+                : t(
+                    `Version ${cur.version} accepted by ${actor}`,
+                    `Version ${cur.version} acceptée par ${actor}`,
+                  ),
+              `${t("fingerprint", "empreinte")} ${ref}`,
+            ),
           ];
           break;
         }
@@ -118,23 +181,60 @@ export const demoApi = {
           next.status = nextStatus(cur, action);
           next.escrowPda = `SIMpda${rid().slice(0, 6)}`;
           next.txSignatures = [...cur.txSignatures, sig];
-          next.events = [...cur.events, event(actor, "FUNDED", t("Simulated escrow deposit (demo)", "Dépôt simulé dans l'escrow (démo)"), `sig ${sig} · ${t("no real transaction", "aucune transaction réelle")}`)];
+          next.events = [
+            ...cur.events,
+            event(
+              actor,
+              "FUNDED",
+              t("Simulated escrow deposit (demo)", "Dépôt simulé dans l'escrow (démo)"),
+              `sig ${sig} · ${t("no real transaction", "aucune transaction réelle")}`,
+            ),
+          ];
           break;
         }
         case "START":
           next.status = nextStatus(cur, action);
-          next.events = [...cur.events, event(actor, "STARTED", t("Execution started", "Exécution démarrée"))];
+          next.events = [
+            ...cur.events,
+            event(actor, "STARTED", t("Execution started", "Exécution démarrée")),
+          ];
           break;
         case "SUBMIT_DELIVERY": {
           next.status = nextStatus(cur, action);
-          const ev: Evidence = { id: rid(), submittedBy: "seller", type: "document", title: payload?.note || t("Delivery statement", "Déclaration de livraison"), contentHash: fakeHash(), submittedAt: nowIso() };
+          const ev: Evidence = {
+            id: rid(),
+            submittedBy: "seller",
+            type: "document",
+            title: payload?.note || t("Delivery statement", "Déclaration de livraison"),
+            contentHash: fakeHash(),
+            submittedAt: nowIso(),
+          };
           next.evidence = [...cur.evidence, ev];
-          next.events = [...cur.events, event(actor, "DELIVERED", t("Delivery submitted by the seller", "Livraison soumise par le vendeur"), `${t("evidence", "preuve")} sha256 ${ev.contentHash}`)];
+          next.events = [
+            ...cur.events,
+            event(
+              actor,
+              "DELIVERED",
+              t("Delivery submitted by the seller", "Livraison soumise par le vendeur"),
+              `${t("evidence", "preuve")} sha256 ${ev.contentHash}`,
+            ),
+          ];
           break;
         }
         case "CONFIRM_COMPLETION":
           next.status = nextStatus(cur, action);
-          next.events = [...cur.events, event(actor, "RELEASED", t("Simulated release to the beneficiary (demo)", "Libération simulée au bénéficiaire (démo)"), t("no real transaction", "aucune transaction réelle"))];
+          next.events = [
+            ...cur.events,
+            event(
+              actor,
+              "RELEASED",
+              t(
+                "Simulated release to the beneficiary (demo)",
+                "Libération simulée au bénéficiaire (démo)",
+              ),
+              t("no real transaction", "aucune transaction réelle"),
+            ),
+          ];
           break;
         case "OPEN_DISPUTE": {
           next.status = nextStatus(cur, action);
@@ -148,12 +248,28 @@ export const demoApi = {
             arbitrator: { displayName: "M. Sossou", initials: "MS" },
             decisionDueAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
           };
-          next.events = [...cur.events, event(actor, "DISPUTE_OPENED", t("Dispute opened — funds frozen", "Litige ouvert — fonds gelés"), ref)];
+          next.events = [
+            ...cur.events,
+            event(
+              actor,
+              "DISPUTE_OPENED",
+              t("Dispute opened — funds frozen", "Litige ouvert — fonds gelés"),
+              ref,
+            ),
+          ];
           break;
         }
         case "CANCEL":
           next.status = nextStatus(cur, action);
-          next.events = [...cur.events, event(actor, "CANCELLED", t("Contract cancelled", "Contrat annulé"), t("no funds committed", "aucun fonds engagé"))];
+          next.events = [
+            ...cur.events,
+            event(
+              actor,
+              "CANCELLED",
+              t("Contract cancelled", "Contrat annulé"),
+              t("no funds committed", "aucun fonds engagé"),
+            ),
+          ];
           break;
         default:
           break;
@@ -167,11 +283,26 @@ export const demoApi = {
     const c = contracts.find((x) => x.id === id);
     if (!c) throw new Error(t("Contract not found.", "Contrat introuvable."));
     guard(c, who, "ADD_EVIDENCE");
-    const ev: Evidence = { id: rid(), submittedBy: who, type: "document", title, contentHash: fakeHash(), submittedAt: nowIso() };
+    const ev: Evidence = {
+      id: rid(),
+      submittedBy: who,
+      type: "document",
+      title,
+      contentHash: fakeHash(),
+      submittedAt: nowIso(),
+    };
     update(id, (cur) => ({
       ...cur,
       evidence: [...cur.evidence, ev],
-      events: [...cur.events, event(partyName(cur, who), "EVIDENCE_ADDED", t("Evidence added", "Preuve ajoutée"), `sha256 ${ev.contentHash}`)],
+      events: [
+        ...cur.events,
+        event(
+          partyName(cur, who),
+          "EVIDENCE_ADDED",
+          t("Evidence added", "Preuve ajoutée"),
+          `sha256 ${ev.contentHash}`,
+        ),
+      ],
     }));
   },
 
@@ -180,22 +311,59 @@ export const demoApi = {
     const c = contracts.find((x) => x.id === id);
     if (!c || !c.dispute) throw new Error(t("Dispute not found.", "Litige introuvable."));
     guard(c, "arbitrator", "DECIDE");
-    if (outcome === "SPLIT" && !c.splitAllowed) throw new Error(t("A split is not provided for in this contract.", "Le partage n'est pas prévu par ce contrat."));
+    if (outcome === "SPLIT" && !c.splitAllowed)
+      throw new Error(
+        t(
+          "A split is not provided for in this contract.",
+          "Le partage n'est pas prévu par ce contrat.",
+        ),
+      );
     const labels: Record<DisputeOutcome, string> = {
-      RELEASE: t("Decision: release to the seller (demo)", "Décision : libération au vendeur (démo)"),
-      REFUND: t("Decision: refund to the buyer (demo)", "Décision : remboursement à l'acheteur (démo)"),
+      RELEASE: t(
+        "Decision: release to the seller (demo)",
+        "Décision : libération au vendeur (démo)",
+      ),
+      REFUND: t(
+        "Decision: refund to the buyer (demo)",
+        "Décision : remboursement à l'acheteur (démo)",
+      ),
       SPLIT: t("Decision: split of the funds (demo)", "Décision : partage des fonds (démo)"),
     };
     update(id, (cur) => ({
       ...cur,
       status: outcome === "REFUND" ? "REFUNDED" : "RELEASED",
       dispute: { ...cur.dispute!, status: "DECIDED", decision: outcome, decidedAt: nowIso() },
-      events: [...cur.events, event(cur.dispute!.arbitrator.displayName, "DECIDED", labels[outcome], t("simulated execution, no real transaction", "exécution simulée, aucune transaction réelle"))],
+      events: [
+        ...cur.events,
+        event(
+          cur.dispute!.arbitrator.displayName,
+          "DECIDED",
+          labels[outcome],
+          t(
+            "simulated execution, no real transaction",
+            "exécution simulée, aucune transaction réelle",
+          ),
+        ),
+      ],
       updatedAt: nowIso(),
     }));
   },
 
-  async create(input: Omit<Contract, "id" | "reference" | "events" | "acceptances" | "evidence" | "txSignatures" | "status" | "version" | "createdAt" | "updatedAt">) {
+  async create(
+    input: Omit<
+      Contract,
+      | "id"
+      | "reference"
+      | "events"
+      | "acceptances"
+      | "evidence"
+      | "txSignatures"
+      | "status"
+      | "version"
+      | "createdAt"
+      | "updatedAt"
+    >,
+  ) {
     await wait();
     const n = 160 + contracts.length;
     const ref = `TP-2026-${String(n).padStart(4, "0")}`;

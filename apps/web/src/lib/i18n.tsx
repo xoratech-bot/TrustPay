@@ -1,4 +1,4 @@
-import { Fragment, createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext } from "react";
 
 /**
  * Two-language UI: English (default) and French.
@@ -7,48 +7,24 @@ import { Fragment, createContext, useCallback, useContext, useEffect, useState, 
  * on change so every string re-renders.
  */
 export type Lang = "en" | "fr";
-const STORAGE_KEY = "trustpay-lang";
+export const STORAGE_KEY = "trustpay-lang";
 let active: Lang = "en";
 
 export const getLang = (): Lang => active;
 export const locale = (): string => (active === "fr" ? "fr-FR" : "en-US");
+export function setActiveLang(lang: Lang): void {
+  active = lang;
+}
+
 export function t(en: string, fr: string): string {
   return active === "fr" ? fr : en;
 }
 
-interface I18nCtx {
+export interface I18nCtx {
   lang: Lang;
   setLang: (l: Lang) => void;
 }
-const Ctx = createContext<I18nCtx | null>(null);
-
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("en");
-
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "fr") {
-      active = "fr";
-      setLangState("fr");
-    }
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
-
-  const setLang = useCallback((l: Lang) => {
-    localStorage.setItem(STORAGE_KEY, l);
-    active = l;
-    setLangState(l);
-  }, []);
-
-  return (
-    <Ctx.Provider value={{ lang, setLang }}>
-      <Fragment key={lang}>{children}</Fragment>
-    </Ctx.Provider>
-  );
-}
+export const Ctx = createContext<I18nCtx | null>(null);
 
 export function useI18n() {
   const v = useContext(Ctx);

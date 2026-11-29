@@ -1,13 +1,19 @@
 /** Formatting helpers. Amounts stay as integer strings and use BigInt — never floats. */
 import { getLang, locale, type Lang } from "@/lib/i18n";
 
-
-export function formatAmount(amountMinor: string, decimals: number, lang: Lang = getLang()): string {
+export function formatAmount(
+  amountMinor: string,
+  decimals: number,
+  lang: Lang = getLang(),
+): string {
   const negative = amountMinor.startsWith("-");
   const digits = (negative ? amountMinor.slice(1) : amountMinor).replace(/^0+(?=\d)/, "");
   const padded = digits.padStart(decimals + 1, "0");
   const whole = padded.slice(0, padded.length - decimals);
-  const frac = padded.slice(padded.length - decimals).slice(0, 2).padEnd(2, "0");
+  const frac = padded
+    .slice(padded.length - decimals)
+    .slice(0, 2)
+    .padEnd(2, "0");
   const group = lang === "fr" ? "\u202f" : ",";
   const dec = lang === "fr" ? "," : ".";
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, group);
@@ -15,9 +21,14 @@ export function formatAmount(amountMinor: string, decimals: number, lang: Lang =
 }
 
 /** Splits a formatted amount into whole and decimal parts for the large display style. */
-export function splitAmount(amountMinor: string, decimals: number): { whole: string; frac: string } {
+export function splitAmount(
+  amountMinor: string,
+  decimals: number,
+): { whole: string; frac: string } {
   const lang = getLang();
-  const [whole = "0", frac = "00"] = formatAmount(amountMinor, decimals, lang).split(lang === "fr" ? "," : ".");
+  const [whole = "0", frac = "00"] = formatAmount(amountMinor, decimals, lang).split(
+    lang === "fr" ? "," : ".",
+  );
   return { whole, frac };
 }
 
@@ -49,9 +60,11 @@ export function shortAddress(address: string, head = 4, tail = 4): string {
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(locale(), { timeZone: "UTC", ...o }).format(new Date(iso));
 
-export const formatDate = (iso: string) => fmt(iso, { day: "2-digit", month: "short", year: "numeric" });
+export const formatDate = (iso: string) =>
+  fmt(iso, { day: "2-digit", month: "short", year: "numeric" });
 export const formatShortDate = (iso: string) => fmt(iso, { day: "2-digit", month: "short" });
-export const formatDateTime = (iso: string) => fmt(iso, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+export const formatDateTime = (iso: string) =>
+  fmt(iso, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function daysUntil(iso: string, now: Date = new Date()): number {
   return Math.ceil((new Date(iso).getTime() - now.getTime()) / 86_400_000);

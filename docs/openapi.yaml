@@ -380,6 +380,7 @@ paths:
       operationId: openDispute
       security:
         - BearerAuth: []
+      description: A dispute may be opened before receipt confirmation; it cannot be opened once receipt is confirmed on-chain.
       requestBody:
         required: true
         content:

@@ -151,8 +151,7 @@ pub mod escrow {
         let status = ctx.accounts.escrow.status;
         require!(
             status == EscrowStatus::Funded
-                || status == EscrowStatus::Delivered
-                || status == EscrowStatus::Confirmed,
+                || status == EscrowStatus::Delivered,
             EscrowError::InvalidState
         );
         let authority = ctx.accounts.authority.key();

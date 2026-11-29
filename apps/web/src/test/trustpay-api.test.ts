@@ -91,9 +91,7 @@ describe("TrustPay API client", () => {
       ),
     );
 
-    await expect(createContract("session", createInput)).rejects.toMatchObject<
-      Partial<TrustPayApiError>
-    >({
+    await expect(createContract("session", createInput)).rejects.toMatchObject({
       name: "TrustPayApiError",
       status: 409,
       code: "INVALID_STATE",

@@ -1,6 +1,6 @@
 # Project Status
 
-Last verified: 28 November 2026.
+Last verified: 29 November 2026.
 
 ## At a glance
 
@@ -9,6 +9,10 @@ wallet-authenticated digital agreements, a PostgreSQL-backed API, and a Solana
 Anchor escrow program. The program is deployed on Solana Devnet. A complete
 financial workflow has **not** yet been executed and verified end to end on
 Devnet.
+
+The current source includes a dispute-window correction, and that build has
+been upgraded and verified on Devnet. A complete financial workflow remains
+untested.
 
 ## Implemented
 
@@ -28,6 +32,8 @@ Devnet.
   token minor units and must sum exactly to the escrow amount.
 - Individual beneficiary claims, with on-chain checks against unauthorized
   recipients and repeat claims.
+- Disputes can only be opened while an escrow is funded or delivered; receipt
+  confirmation closes the dispute-opening window.
 
 ## Verified
 
@@ -36,12 +42,17 @@ Devnet.
 - The deployed program data is owned by the upgradeable BPF loader. Its
   deployment authority is
   `3ggQ9B2egfgvMuu4mDg7opYeVc91sjSYfDRxyrabC17B`.
-- The deployed ELF and the local SBF artifact matched in size (348,608 bytes)
-  and SHA-256 digest
-  `1355379a670a9497e496278ad6719294d22fa663dd9830e4acec9cb4baeace1c`.
-- The latest recorded local validation: TypeScript build succeeded, 34 API
-  tests passed against PostgreSQL, Anchor SBF build succeeded, and 11 Rust
-  escrow flow tests passed in the local Solana program-test runtime.
+- The current Devnet ELF and local source build are both 348,608 bytes with
+  SHA-256 digest
+  `85fd673a66187dacb889ae73c13d64d1138dde0ddc478458a94c193da58cb1f4`.
+  The downloaded Devnet ELF matches the local artifact byte-for-byte.
+- The upgrade was confirmed in slot `527539264` by transaction
+  `5sVzMzCVRq3PNw9RKUGZMqDGRQZierzf8USt9KvA9qFmnHM5tRwxyJcTc3oL9Jqe1xhQ6JqFpdQXJnRBeBx33d65`.
+- Latest local checks: API suite 28 passed and 7 PostgreSQL tests skipped;
+  frontend suite 13 passed, lint and production build passed; Anchor build
+  succeeded with platform-tools v1.57 and 12 Rust flow tests passed.
+- The strict frontend TypeScript check passed. The complete PostgreSQL test
+  run was not performed because no test database was configured.
 - The API verifier is covered by simulated RPC tests; these do not constitute
   an end-to-end Devnet transaction test.
 
@@ -49,10 +60,10 @@ Devnet.
 
 - A complete Devnet flow using demonstration wallets and a test SPL mint,
   including funding, release or arbitration, claims, and final balance checks.
+- A complete Devnet financial flow, including funding, arbitration or
+  settlement, claims, and final balance checks.
 - The backend transaction verifier against a live Devnet transaction.
 - A production deployment, mainnet use, or a full frontend integration.
-- A deployment transaction signature: it is not currently recorded in the
-  repository.
 
 ## Known limitations
 

@@ -37,9 +37,10 @@ a general-purpose commercial or legal platform.
    records.
 6. The seller submits `deliver`; the buyer may submit `confirm_receipt`.
    Normal release is enabled only after receipt confirmation.
-7. A party may open a dispute. The arbitrator's `decide` instruction records
-   `release`, `refund`, or `partial` allocations on-chain without transferring
-   tokens.
+7. A party may open a dispute while the escrow is `Funded` or `Delivered`, but
+   not after receipt is confirmed. The arbitrator's `decide` instruction
+   records `release`, `refund`, or `partial` allocations on-chain without
+   transferring tokens.
 8. Each beneficiary submits a separate `claim` transaction for their own
    allocation. The program prevents unauthorized and repeated claims.
 
@@ -77,10 +78,11 @@ See the [program interface reference](../programs/escrow/INTERFACE.md) and
 
 ## Deployment and verification status
 
-The deployed Devnet program was queried successfully. Its on-chain program
-data was downloaded and compared with the locally built artifact; both were
-348,608 bytes with SHA-256
-`1355379a670a9497e496278ad6719294d22fa663dd9830e4acec9cb4baeace1c`.
-This verifies the deployed artifact matches that local build. It does **not**
-verify a complete financial workflow on Devnet. See [Project Status](STATUS.md)
-for test evidence and remaining validation.
+The current Devnet program was queried and downloaded after the source update.
+Its ELF and the local source artifact are both 348,608 bytes and have
+SHA-256
+`85fd673a66187dacb889ae73c13d64d1138dde0ddc478458a94c193da58cb1f4`.
+The upgrade was confirmed in slot `527539264` by transaction
+`5sVzMzCVRq3PNw9RKUGZMqDGRQZierzf8USt9KvA9qFmnHM5tRwxyJcTc3oL9Jqe1xhQ6JqFpdQXJnRBeBx33d65`.
+This verifies the deployed code, not a complete financial workflow on Devnet.
+See [Project Status](STATUS.md) for test evidence and remaining validation.

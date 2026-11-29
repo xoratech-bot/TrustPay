@@ -16,7 +16,8 @@ import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNod
 import { toast } from "sonner";
 import { PageHeader } from "@/components/tp/app-shell";
 import { Card, SectionTitle } from "@/components/tp/bits";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -125,7 +126,8 @@ function LiveWorkspace() {
   };
 
   useEffect(() => {
-    if (!selectedId && contractList.data?.length) setSelectedId(contractList.data[0].id);
+    const firstContract = contractList.data?.[0];
+    if (!selectedId && firstContract) setSelectedId(firstContract.id);
   }, [contractList.data, selectedId]);
 
   return (
@@ -608,7 +610,9 @@ function ContractWorkbench({
       type: evidenceType,
       storageReference: evidenceReference.trim(),
     } satisfies ApiEvidence;
-    void perform(
+    void perform<
+      ApiEvidence | (ApiContract & { onChainActionRequired: true; requiredInstruction: "deliver" })
+    >(
       () =>
         disputeId
           ? submitDisputeEvidence(token, disputeId, evidence)

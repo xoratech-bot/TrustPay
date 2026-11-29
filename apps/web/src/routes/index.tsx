@@ -20,7 +20,7 @@ import { Logo } from "@/components/tp/logo";
 import { ThemeSwitch, ThemeToggleButton } from "@/components/tp/theme-switch";
 import { LanguageToggleButton } from "@/components/tp/language-switch";
 import { IconTile } from "@/components/tp/bits";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { t } from "@/lib/i18n";
 
 export const Route = createFileRoute("/")({

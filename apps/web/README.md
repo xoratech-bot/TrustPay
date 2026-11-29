@@ -8,8 +8,9 @@ English is the default interface language; French is also available.
 Install dependencies and configure the API URL:
 
 ```sh
+cd apps/web
 npm ci
-copy .env.example .env
+cp .env.example .env
 npm run dev
 ```
 
