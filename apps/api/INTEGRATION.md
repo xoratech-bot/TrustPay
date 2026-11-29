@@ -81,7 +81,7 @@ mint and token program.
 | `initialize` | escrow, mint, vault, depositor, beneficiary, arbitrator, token program, ATA program, system program | Buyer/depositor | Contract ID, `u64` amount, deadlines, safe mint, distinct parties |
 | `deposit` | escrow, mint, depositor ATA, vault, depositor, token program | Buyer | Exact escrow amount transferred to vault |
 | `deliver` / `confirm_receipt` | escrow, authority | Seller / buyer | `Funded → Delivered → Confirmed` |
-| `open_dispute` | escrow, authority | Buyer or seller | Allowed funded/delivered/confirmed states |
+| `open_dispute` | escrow, authority | Buyer or seller | `Funded` or `Delivered`; rejected after receipt confirmation |
 | `decide` | escrow, vault, mint, arbitrator, token program | Arbitrator | Exact allocations; no token transfer |
 | `expire` | escrow, vault, mint, authority, token program | Buyer or seller | Applicable Anchor deadline elapsed; buyer allocation |
 | `release` | escrow, mint, vault, seller ATA, authority, token program | Either party | Requires `Confirmed`; transfers full amount to seller |
@@ -125,7 +125,8 @@ copy of a production database.
 - The API is configured for Devnet and rejects a different RPC genesis hash.
 - Backend verifier tests use simulated RPC responses; they do not demonstrate
   a live backend-confirmed Devnet transaction.
-- The program is deployed on Devnet, and its ELF matched the local verified
-  artifact by size and SHA-256.
+- The current source build, including the dispute-window correction, is
+  deployed on Devnet. Its downloaded ELF matches the local artifact by
+  SHA-256. A complete Devnet financial flow remains untested.
 - A complete Devnet financial flow, including a test-token deposit and
   settlement, remains **not tested**.

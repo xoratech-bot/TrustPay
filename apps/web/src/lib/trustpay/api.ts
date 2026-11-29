@@ -133,7 +133,7 @@ export class TrustPayApiError extends Error {
   }
 }
 
-const API_BASE_URL = (import.meta.env.VITE_TRUSTPAY_API_URL || "http://127.0.0.1:3001").replace(
+const API_BASE_URL = (import.meta.env["VITE_TRUSTPAY_API_URL"] || "http://127.0.0.1:3001").replace(
   /\/+$/,
   "",
 );
@@ -155,7 +155,7 @@ async function request<T>(
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: options.method ?? "GET",
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
   });
 
   if (response.status === 204) return undefined as T;

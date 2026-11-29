@@ -712,6 +712,81 @@ async fn seller_cannot_release_before_buyer_confirmation() {
 }
 
 #[tokio::test]
+async fn dispute_cannot_be_opened_after_receipt_confirmation() {
+    let mut context = start().await;
+    let parties = funded_parties(&mut context, "44444444-4444-4444-8444-444444444445", 0).await;
+
+    send(
+        &mut context,
+        &[party_ix(
+            parties.escrow,
+            &parties.seller,
+            instruction::Deliver {}.data(),
+        )],
+        &[&parties.seller],
+    )
+    .await
+    .unwrap();
+    send(
+        &mut context,
+        &[party_ix(
+            parties.escrow,
+            &parties.buyer,
+            instruction::ConfirmReceipt {}.data(),
+        )],
+        &[&parties.buyer],
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        load_escrow(&mut context.banks_client, parties.escrow)
+            .await
+            .status,
+        EscrowStatus::Confirmed
+    );
+    assert_eq!(
+        anchor_error(
+            send(
+                &mut context,
+                &[party_ix(
+                    parties.escrow,
+                    &parties.buyer,
+                    instruction::OpenDispute {}.data(),
+                )],
+                &[&parties.buyer],
+            )
+            .await
+        ),
+        code_of(EscrowError::InvalidState)
+    );
+    assert_eq!(
+        load_escrow(&mut context.banks_client, parties.escrow)
+            .await
+            .status,
+        EscrowStatus::Confirmed
+    );
+
+    send(
+        &mut context,
+        &[release_ix(
+            &parties,
+            &parties.seller,
+            &parties.seller_ata,
+        )],
+        &[&parties.seller],
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        load_escrow(&mut context.banks_client, parties.escrow)
+            .await
+            .status,
+        EscrowStatus::Settled
+    );
+}
+
+#[tokio::test]
 async fn dispute_freezes_funds_until_arbitrator_refund() {
     let mut context = start().await;
     let parties = funded_parties(&mut context, "55555555-5555-4555-8555-555555555555", 0).await;

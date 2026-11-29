@@ -67,13 +67,15 @@ frontend integration status.
 |---|---|
 | Wallet challenge authentication and persisted sessions | Implemented |
 | Versioned agreement acceptance with required wallet signatures | Implemented |
-| Anchor escrow, receipt confirmation, dispute, arbitration, claims, mutual cancellation | Implemented |
+| Anchor escrow and dispute-window correction | Implemented, locally flow-tested, and verified on Devnet |
 | Release, refund, and exact partial allocations | Implemented and covered by local flow tests |
-| Devnet program deployment | Deployed and queried successfully |
-| Deployed ELF compared with local build | Verified by matching byte length and SHA-256 |
+| Devnet program deployment | Current source build deployed and verified |
+| Deployed ELF compared with current local build | Verified byte-for-byte by matching SHA-256 |
 | Backend RPC verification | Implemented; automated verifier tests use simulated RPC responses |
-| API/PostgreSQL test suite | 34 tests passed in the latest recorded local run |
-| Rust escrow flow tests | 11 tests passed in the latest recorded local run |
+| API test suite | 28 passed; 7 PostgreSQL integration tests skipped (no test database configured) |
+| Rust escrow flow tests | 12 passed locally, including post-confirmation dispute rejection |
+| Frontend tests, lint, and production build | 13 tests passed; lint and build passed |
+| Strict frontend TypeScript check | Passed |
 | Complete financial flow on Devnet | Not tested end to end |
 | Mainnet, fiat, and production use | Not implemented |
 
@@ -87,13 +89,15 @@ See [Project Status](docs/STATUS.md) for limitations and the roadmap.
 - **Deployment authority:** `3ggQ9B2egfgvMuu4mDg7opYeVc91sjSYfDRxyrabC17B`
 - **Explorer:** [TrustPay escrow program on Devnet](https://explorer.solana.com/address/FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW?cluster=devnet)
 
-The on-chain program account was queried and its deployed data downloaded.
-The deployed ELF matched the local SBF artifact by length (348,608 bytes) and
-SHA-256:
-`1355379a670a9497e496278ad6719294d22fa663dd9830e4acec9cb4baeace1c`.
-This verifies the deployed artifact matches that local build; it does not
-prove that a complete financial workflow has been tested on Devnet. The
-deployment transaction signature is not currently recorded in the repository.
+The current deployed ELF and local source artifact are 348,608 bytes and have
+the same SHA-256:
+`85fd673a66187dacb889ae73c13d64d1138dde0ddc478458a94c193da58cb1f4`.
+The post-confirmation dispute restriction is included in this deployed build.
+The upgrade was confirmed in slot `527539264` by transaction
+[`5sVzMzCVRq3PNw9RKUGZMqDGRQZierzf8USt9KvA9qFmnHM5tRwxyJcTc3oL9Jqe1xhQ6JqFpdQXJnRBeBx33d65`](https://explorer.solana.com/tx/5sVzMzCVRq3PNw9RKUGZMqDGRQZierzf8USt9KvA9qFmnHM5tRwxyJcTc3oL9Jqe1xhQ6JqFpdQXJnRBeBx33d65?cluster=devnet).
+The program ID and deployment authority remain unchanged. This byte-for-byte
+verification does not prove a complete financial workflow; that flow remains
+untested on Devnet.
 
 ## Install and run the API
 
@@ -111,7 +115,7 @@ Use a compatible toolchain when rebuilding the SBF artifact.
 ### Setup
 
 ```bash
-git clone --branch release/dev3pack-final --single-branch https://github.com/xoratech-bot/TrustPay.git
+git clone --branch main --single-branch https://github.com/xoratech-bot/TrustPay.git
 cd TrustPay
 npm ci
 cp apps/api/.env.example apps/api/.env
@@ -151,15 +155,17 @@ token.
 ```bash
 npm test
 TEST_DATABASE_URL='postgresql:///trustpay_test?host=/var/run/postgresql' npm test
-anchor build --ignore-keys
+anchor build --ignore-keys --tools-version v1.57
 cargo test -p escrow --test flow -- --test-threads=1
 ```
 
-The first API test command runs the unit and mocked-RPC tests; PostgreSQL
+The first API test command runs unit and mocked-RPC tests; PostgreSQL
 integration tests are skipped when `TEST_DATABASE_URL` is unset. The second
-command requires a local test database. `anchor build --ignore-keys` preserves
-the declared program ID and does not deploy. The Rust flow suite runs locally
-and requires a freshly built `target/deploy/escrow.so`.
+command requires a local test database. The explicit `v1.57` platform-tools
+version is needed to reproduce the successful SBF build and flow tests in this
+environment. `anchor build --ignore-keys` preserves the declared program ID
+and does not deploy. The Rust flow suite runs locally and requires a freshly
+built `target/deploy/escrow.so`.
 
 ## Repository map
 

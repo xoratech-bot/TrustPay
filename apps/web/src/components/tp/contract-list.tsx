@@ -1,20 +1,39 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, FileText, LayoutGrid, Package, Scale, Languages, Palette, Server, Truck } from "lucide-react";
+import {
+  ChevronRight,
+  FileText,
+  LayoutGrid,
+  Package,
+  Scale,
+  Languages,
+  Palette,
+  Server,
+  Truck,
+} from "lucide-react";
 import type { Contract } from "@/lib/trustpay/types";
 import { counterparty } from "@/lib/trustpay/store";
 import { formatShortDate } from "@/lib/trustpay/format";
 import { Amount, IconTile } from "./bits";
-import { StatusBadge, STATUS_META } from "./status-badge";
+import { StatusBadge } from "./status-badge";
+import { STATUS_META } from "./status-meta";
 import { t } from "@/lib/i18n";
 
 const ICONS = [LayoutGrid, FileText, Package, Languages, Palette, Server, Truck, Scale];
-export function contractIcon(c: Contract) {
+function contractIcon(c: Contract) {
   const n = Number(c.reference.slice(-2)) || 0;
   return ICONS[n % ICONS.length] ?? FileText;
 }
 const toneFor = (c: Contract) => {
   const tone = STATUS_META[c.status].tone;
-  return tone === "danger" ? "danger" : tone === "success" ? "success" : tone === "violet" ? "violet" : tone === "warning" ? "warning" : "primary";
+  return tone === "danger"
+    ? "danger"
+    : tone === "success"
+      ? "success"
+      : tone === "violet"
+        ? "violet"
+        : tone === "warning"
+          ? "warning"
+          : "primary";
 };
 
 /** Mobile-first list item: status, amount, counterparty and date are always visible. */
@@ -56,18 +75,32 @@ export function ContractTable({ contracts }: { contracts: Contract[] }) {
         </thead>
         <tbody>
           {contracts.map((c) => (
-            <tr key={c.id} className="group border-b border-border last:border-0 transition-colors hover:bg-muted/50">
+            <tr
+              key={c.id}
+              className="group border-b border-border last:border-0 transition-colors hover:bg-muted/50"
+            >
               <td className="px-5 py-3.5">
-                <Link to="/contrats/$contractId" params={{ contractId: c.id }} className="font-semibold group-hover:text-primary">
+                <Link
+                  to="/contrats/$contractId"
+                  params={{ contractId: c.id }}
+                  className="font-semibold group-hover:text-primary"
+                >
                   {c.title}
                 </Link>
                 <p className="font-mono text-[11px] text-muted-foreground">#{c.reference}</p>
               </td>
               <td className="px-5 py-3.5 text-muted-foreground">{counterparty(c).displayName}</td>
               <td className="px-5 py-3.5">
-                <Amount minor={c.amountMinor} decimals={c.tokenDecimals} symbol={c.tokenSymbol} size="sm" />
+                <Amount
+                  minor={c.amountMinor}
+                  decimals={c.tokenDecimals}
+                  symbol={c.tokenSymbol}
+                  size="sm"
+                />
               </td>
-              <td className="px-5 py-3.5"><StatusBadge status={c.status} /></td>
+              <td className="px-5 py-3.5">
+                <StatusBadge status={c.status} />
+              </td>
               <td className="px-5 py-3.5 text-muted-foreground">{formatShortDate(c.dueAt)}</td>
             </tr>
           ))}

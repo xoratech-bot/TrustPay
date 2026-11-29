@@ -12,9 +12,11 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { ThemeProvider, themeInitScript } from "../lib/theme";
-import { WalletProvider } from "../lib/wallet";
-import { I18nProvider, t } from "../lib/i18n";
+import { themeInitScript } from "../lib/theme";
+import { ThemeProvider } from "../lib/theme-provider";
+import { WalletProvider } from "../lib/wallet-provider";
+import { I18nProvider } from "../lib/i18n-provider";
+import { t } from "../lib/i18n";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {

@@ -17,8 +17,9 @@ processor or legal service.
 ### 2. Show the deployed program (30 seconds)
 
 Open the [TrustPay program on Solana Explorer](https://explorer.solana.com/address/FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW?cluster=devnet).
-Identify the Devnet cluster and Program ID. State that the deployed ELF matched
-the local artifact by size and SHA-256. Do not claim a transaction flow was
+Identify the Devnet cluster and Program ID. State that the current deployed
+ELF matches the local source artifact by SHA-256 and that the post-confirmation
+dispute restriction is included. Do not claim a complete transaction flow was
 tested on Devnet.
 
 ### 3. Walk through the code and local evidence (60 seconds)
@@ -38,10 +39,11 @@ orders. Label these as local `solana-program-test` results.
 
 ### 4. Close with honest status (30 seconds)
 
-Report the latest recorded results: 34 API/PostgreSQL tests and 11 Rust flow
-tests passed locally. Explain that backend verifier tests use simulated RPC
-responses, and that live Devnet funding, claim, and final balance checks still
-need to be completed.
+Report the latest local results: 28 API tests passed (7 PostgreSQL integration
+tests skipped), 13 frontend tests passed, and 12 Rust flow tests passed.
+Frontend TypeScript, lint, and production build passed. Explain that backend
+verifier tests use simulated RPC responses, and that live Devnet funding,
+claims, and final balance checks remain outstanding.
 
 ## If a live Devnet transaction is later demonstrated
 

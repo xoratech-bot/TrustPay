@@ -22,6 +22,8 @@ implementation or a legal agreement.
   integer token minor units and must sum exactly to the distributable amount.
 - Each beneficiary submits an individual claim for their own allocation.
   Repeat or unauthorized claims are rejected by the program.
+- A dispute may be opened only while an escrow is funded or delivered.
+  Confirming receipt closes the dispute-opening window.
 - Mutual cancellation is allowed before funding and requires both parties'
   authorization. It is not a unilateral refund mechanism.
 - Evidence is stored by reference and may include a content hash; the MVP does

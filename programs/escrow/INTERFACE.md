@@ -2,11 +2,11 @@
 
 Program ID: `FPLLeb8QKhUCxEh7z3KZWq4rPT7ViZDf1TJZyXRzBxrW`
 
-This reference describes `programs/escrow/src/lib.rs`. The API verifier is
-implemented against this account layout and instruction interface. The
-deployed Devnet ELF was downloaded and matched to the local build by length
-and SHA-256; a complete financial workflow has not yet been verified on
-Devnet.
+This reference describes the current `programs/escrow/src/lib.rs`. The API
+verifier is implemented against this account layout and instruction interface.
+The current source build is deployed on Devnet and matches the downloaded
+program artifact byte-for-byte. A complete financial workflow has not been
+verified on Devnet.
 
 ## PDA seeds
 
@@ -86,6 +86,10 @@ SHA-256(`global:<instruction_name>`). Accounts are listed in Anchor order.
 | `cancel` | `e8dbdf29dbecdcbe` | escrow w, mint, vault w, buyer ATA w, depositor s, beneficiary s, token program |
 | `close_escrow` | `8bab5e92bf5b9032` | escrow w, mint, vault w, depositor s, token program |
 
+`open_dispute` is allowed only while the escrow is `Funded` or `Delivered`.
+After `confirm_receipt` changes the state to `Confirmed`, disputes are no
+longer accepted.
+
 `initialize` arguments: `contract_id[32]`, `amount_minor u64`, `due_at i64`,
 `review_period_secs i64`, `dispute_timeout_secs i64`.
 
@@ -127,7 +131,10 @@ escrow account state. It additionally checks exact SPL balance deltas for
 instructions that should not transfer funds. This backend verification is
 defense in depth; the program's on-chain constraints remain essential.
 
-The locally built artifact and the deployed Devnet artifact were both
-348,608 bytes and had the same SHA-256 digest:
-`1355379a670a9497e496278ad6719294d22fa663dd9830e4acec9cb4baeace1c`.
-This verifies artifact equality, not end-to-end financial behavior.
+The current Devnet and local source artifacts are 348,608 bytes and have
+SHA-256
+`85fd673a66187dacb889ae73c13d64d1138dde0ddc478458a94c193da58cb1f4`. The
+downloaded Devnet artifact matches the local source build byte-for-byte. The
+upgrade was confirmed in slot `527539264` by transaction
+`5sVzMzCVRq3PNw9RKUGZMqDGRQZierzf8USt9KvA9qFmnHM5tRwxyJcTc3oL9Jqe1xhQ6JqFpdQXJnRBeBx33d65`.
+This verifies the deployed code, not an end-to-end financial workflow.

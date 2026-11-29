@@ -32,8 +32,9 @@ their legal and regulatory requirements.
 
 ## Current evidence
 
-The Anchor program is deployed on Solana Devnet. Its downloaded on-chain ELF
-matched the local build by size and SHA-256. The recorded local test results
-are 34 passing API/PostgreSQL tests and 11 passing Rust escrow flow tests.
-Backend RPC tests use simulated responses. A complete financial journey on
-live Devnet has not yet been executed and verified.
+The current Anchor source, including the post-confirmation dispute restriction,
+is deployed on Solana Devnet and its downloaded ELF matches the local build by
+SHA-256. Local checks passed for 28 API tests (7 database tests skipped), 13
+frontend tests, and 12 Rust escrow flow tests. Frontend TypeScript, lint, and
+production build passed. Backend RPC tests use simulated responses. A complete
+financial journey on live Devnet has not yet been executed and verified.

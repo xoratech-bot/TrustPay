@@ -21,7 +21,9 @@ export const LOCKED_STATUSES: ContractStatus[] = ["FUNDED", "IN_PROGRESS", "DELI
 export const CLOSED_STATUSES: ContractStatus[] = ["RELEASED", "REFUNDED", "EXPIRED", "CANCELLED"];
 
 export function hasAccepted(contract: Contract, wallet: string): boolean {
-  return contract.acceptances.some((a) => a.partyWallet === wallet && a.acceptedVersion === contract.version);
+  return contract.acceptances.some(
+    (a) => a.partyWallet === wallet && a.acceptedVersion === contract.version,
+  );
 }
 
 export function allowedActions(contract: Contract, who: Perspective): ContractAction[] {
@@ -64,7 +66,11 @@ export function allowedActions(contract: Contract, who: Perspective): ContractAc
 }
 
 /** Status reached after an action. Release/refund can only happen once: closed statuses never move. */
-export function nextStatus(contract: Contract, action: ContractAction, bothAccepted = false): ContractStatus {
+export function nextStatus(
+  contract: Contract,
+  action: ContractAction,
+  bothAccepted = false,
+): ContractStatus {
   if (CLOSED_STATUSES.includes(contract.status)) {
     throw new Error("Ce contrat est clôturé : aucun mouvement de fonds n'est possible.");
   }

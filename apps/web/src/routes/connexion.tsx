@@ -4,7 +4,7 @@ import { Logo } from "@/components/tp/logo";
 import { ThemeToggleButton } from "@/components/tp/theme-switch";
 import { LanguageToggleButton } from "@/components/tp/language-switch";
 import { WalletPanel } from "@/components/tp/wallet-panel";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { useWallet } from "@/lib/wallet";
 import { t } from "@/lib/i18n";
 

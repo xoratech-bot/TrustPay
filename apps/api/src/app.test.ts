@@ -780,6 +780,11 @@ describe("TrustPay API", () => {
       .set("Authorization", "Bearer buyer-token")
       .send({ signature: "8".repeat(64), operation: "confirm_receipt" })
       .expect(200);
+    await request(app)
+      .post(`/api/v1/contracts/${contract.id}/disputes`)
+      .set("Authorization", "Bearer buyer-token")
+      .send({ reason: "A dispute cannot be opened after receipt confirmation." })
+      .expect(409);
     const released = await request(app)
       .post(`/api/v1/contracts/${contract.id}/transactions/confirm`)
       .set("Authorization", "Bearer seller-token")
