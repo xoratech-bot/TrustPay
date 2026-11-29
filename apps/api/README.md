@@ -43,6 +43,23 @@ The verifier checks the Devnet genesis hash and the expected instruction,
 accounts, PDA, required signers, SPL balance changes, and final escrow account
 state. The backend remains a verifier and metadata service, not a custodian.
 
+## Solana SDK usage
+
+The API uses `@solana/web3.js` in its running verifier, not only in examples:
+
+- `Connection` checks the Devnet genesis hash, signature status, transaction
+  contents, escrow account, and pre/post token balances.
+- `PublicKey` derives the contract escrow PDA and associated token addresses,
+  resolves transaction account keys, and validates program/account identities.
+- Versioned transaction message data is inspected to verify the Anchor
+  instruction discriminator, ordered accounts, signer set, and arguments.
+
+The ATA derivation includes the selected classic Token or Token-2022 program
+ID and is covered by fixed address vectors in `apps/api/src/solana.test.ts`.
+The escrow program uses Anchor SPL's `token_interface::transfer_checked` for
+on-chain token transfers. The JavaScript package `@solana/spl-token` is not
+currently a project dependency.
+
 ## Wallet authentication
 
 1. Call `POST /api/v1/auth/challenge` with `{ "walletAddress": "<base58>" }`.

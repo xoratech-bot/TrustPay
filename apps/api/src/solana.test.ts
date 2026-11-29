@@ -16,6 +16,7 @@ import {
   deriveEscrowAddress,
   DevnetSignatureVerifier,
   TOKEN_PROGRAM_ID,
+  TOKEN_2022_PROGRAM_ID,
   type VerificationExpectation
 } from "./solana.js";
 
@@ -40,6 +41,16 @@ describe("Solana backend helpers", () => {
       program
     );
     expect(actual).toBe(expected.toBase58());
+  });
+
+  it("derives canonical associated token addresses for both supported token programs", () => {
+    const escrowPda = "aMzeFug91Bmydwzhh6h7QcL2bhTVzmmj9Ki2s5N7XN7";
+    const mint = "So11111111111111111111111111111111111111112";
+
+    expect(deriveAssociatedTokenAddress(escrowPda, mint, TOKEN_PROGRAM_ID))
+      .toBe("AABA2BQj7LiPCsd793MMnXMpRG5CsqMqcvgRYQcNtfhZ");
+    expect(deriveAssociatedTokenAddress(escrowPda, mint, TOKEN_2022_PROGRAM_ID))
+      .toBe("FUw49fexEp527uXzj4AfwToRHZehSpB76PiGRSqxNARX");
   });
 
   it("keeps missing and processed signatures pending without asserting success", async () => {
