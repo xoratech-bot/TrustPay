@@ -41,9 +41,10 @@ automatically.
 
 ## Architecture
 
-- **Wallet client:** signs authentication challenges, agreement acceptances,
-  and Solana transactions. Private keys remain with the wallet. This repository
-  does not include a production frontend.
+- **Wallet client:** Phantom signs authentication challenges and agreement
+  acceptances. The current frontend does not yet build, sign, or submit Solana
+  transactions; private keys remain with the wallet. This repository does not
+  include a production frontend.
 - **REST API:** Node.js, Express, and TypeScript handle sessions, agreement
   workflows, evidence references, idempotency, and RPC verification.
 - **PostgreSQL:** stores agreement metadata, signed acceptances, sessions,
@@ -56,7 +57,9 @@ automatically.
 For detailed behavior, see the [architecture](docs/ARCHITECTURE.md),
 [security notes](docs/SECURITY.md), [data model](docs/DATA_MODEL.md),
 [API integration guide](apps/api/INTEGRATION.md), and
-[Anchor interface](programs/escrow/INTERFACE.md).
+[Anchor interface](programs/escrow/INTERFACE.md). See the [API README](apps/api/README.md)
+for concrete Solana SDK usage and the [web README](apps/web/README.md) for
+frontend integration status.
 
 ## Implementation and evidence
 

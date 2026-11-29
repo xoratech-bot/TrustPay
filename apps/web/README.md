@@ -30,6 +30,9 @@ npm run build
 The Live workspace uses only the routes defined in `../../docs/openapi.yaml`. Phantom signs the
 one-time challenge from `/api/v1/auth/challenge`; the resulting bearer session is kept in memory
 and revoked through `/api/v1/auth/logout`.
+Phantom is currently used for message signatures (authentication and agreement acceptance), not
+for Solana transactions. The frontend has no transaction builder or `signTransaction` /
+`signAndSendTransaction` integration.
 
 Contracts, acceptances, evidence, dispute records, decisions, funding intents, and transaction
 confirmations use the corresponding `/api/v1` routes. Contract amounts are sent as integer strings
